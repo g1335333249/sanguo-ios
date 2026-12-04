@@ -24,7 +24,7 @@ function loadGame(key) {
   try {
     const s = JSON.parse(read(key));
     if (s?.regions?.length === 41 && s.factions?.[s.player] && area(s, s.focus) && s.log && s.directions)
-      return s;
+      return upgrade(s);
   } catch {}
   return null;
 }
@@ -254,11 +254,7 @@ function renderDistrict() {
       tr('free') +
       '</b></span>';
   const commands = owned
-    ? [
-        ['roster', 'people', 'officers'],
-        ['civic', 'bank', 'civic'],
-        ['route', 'signpost-split', 'march'],
-      ]
+    ? Object.keys(divisions).map((d, i) => ['group:' + d, divisionIcons[i], d])
     : [
         ['details', 'file-earmark-text', 'details'],
         u ? ['roster', 'people', 'officers'] : ['near', 'map', 'neighbors'],
@@ -278,7 +274,9 @@ function renderDistrict() {
     icon('chevron-right') +
     '</small></button>' +
     details(r) +
-    '<div class="commands">' +
+    '<div class="commands ' +
+    (owned ? 'eight' : '') +
+    '">' +
     commands.map(([a, i, l]) => btn(a, icon(i) + tr(l), '')).join('') +
     '</div>' +
     btn(
@@ -401,11 +399,11 @@ function amount(key, value, min, max, label) {
 function civBox(m, r) {
   const u = actorByID(r, m.id);
   const currency = m.key === 'support' ? 'food' : 'gold',
-    max = Math.min(100, r.state[currency]);
+    max = Math.min(100, floor(r.state[currency] / (m.ids.length || 1)));
   m.amount = Math.min(max, Math.max(1, m.amount));
   const list = officerList(
     r,
-    (o) => o.id === u.id,
+    (o) => m.ids.includes(o.id),
     (o) => !Rules.available(o),
     (o) =>
       Rules.available(o)
@@ -424,7 +422,7 @@ function civBox(m, r) {
     '</div>' +
     (reason
       ? '<p>' + reason + '</p>'
-      : amount('amount', m.amount, 1, max, tr('cost', { key: tr(currency) })) +
+      : amount('amount', m.amount, 1, max, tr('perOfficer', { key: tr(currency) })) +
         '<div id="gain" class="gold"></div>') +
     '</div>';
   return dialog(
@@ -433,20 +431,31 @@ function civBox(m, r) {
     '<small>' +
       tr('actions', { n: r.officers.filter(Rules.available).length, total: r.officers.length }) +
       '</small>' +
-      btn('perform', tr('perform') + tr(m.key + 'Cmd'), 'primary', !!reason),
+      btn('batchCivic', tr(m.batch ? 'singleOfficer' : 'multipleOfficers')) +
+      btn('perform', tr('perform') + tr(m.key + 'Cmd'), 'primary', !!reason || !m.ids.length),
   );
 }
 function previewGain() {
   if (!el('gain')) return;
   const m = modal,
     r = active(),
-    gain = playerGain(game, r, m.key, actorByID(r, m.id), m.amount);
+    projection = copy(r);
+  let spent = 0;
+  for (const id of m.ids) {
+    if (projection.state[m.key] === 100) break;
+    projection.state[m.key] += playerGain(game, projection, m.key, actorByID(projection, id), m.amount);
+    spent += m.amount;
+  }
+  const gain = projection.state[m.key] - r.state[m.key];
   el('gain').textContent = gain
-    ? tr('gain', { key: tr(m.key), v: r.state[m.key], after: r.state[m.key] + gain })
-    : tr('zero');
+    ? tr('gain', { key: tr(m.key), v: r.state[m.key], after: r.state[m.key] + gain }) +
+      ' · ' +
+      tr(m.key === 'support' ? 'food' : 'gold') +
+      ' −' +
+      spent
+    : tr(m.ids.length ? 'zero' : 'only');
 }
-function neighborList(n, mode) {
-  let ids = geo(n).slots.filter(Boolean);
+function neighborList(n, mode, ids = geo(n).slots.filter(Boolean)) {
   if (mode === 'from') ids = ids.filter((x) => mine(area(game, x)));
   return (
     '<div class="options">' +
@@ -474,33 +483,35 @@ function openRoute(from, to) {
   if (!to || !geo(from).slots.includes(to)) return toast(tr('adjacentOnly'));
   const dest = area(game, to),
     attack = dest.faction !== 255 && !mine(dest);
-  openModal('transfer', { from, to, attack, ids: [], gold: 0, food: 0 });
+  if (attack && allied(factionOf(game, from), factionOf(game, to))) return toast(tr('treatyLock'));
+  openModal('transfer', {
+    from,
+    to,
+    attack,
+    ids: [],
+    gold: 0,
+    food: attack ? Math.min(300, area(game, from).state.food) : 0,
+  });
 }
 function transferBox(m) {
   const a = area(game, m.from),
     b = area(game, m.to);
   const selected = (u) => m.ids.includes(u.id);
-  const forbidden = (u, i) => !Rules.available(u) || (!m.attack && !i) || (m.attack && !u.troops);
+  const forbidden = (u, i) => !Rules.available(u) || (m.attack && !u.troops);
   const desc = (u, i) =>
-    tr('troops') +
-    ' ' +
-    u.troops +
-    ' · ' +
-    (!m.attack && !i ? tr('stay') : m.ids[0] === u.id ? tr('commander') : status(u));
+    tr('troops') + ' ' + u.troops + ' · ' + (m.ids[0] === u.id ? tr('commander') : status(u));
   const list = officerList(a, selected, forbidden, desc);
-  const amounts = m.attack
-    ? ''
-    : ['gold', 'food']
-        .map((k) =>
-          amount(
-            k,
-            m[k],
-            0,
-            Math.min(a.state[k], 30000 - b.state[k]),
-            tr(k === 'gold' ? 'supplyGold' : 'supplyFood'),
-          ),
-        )
-        .join('');
+  const amounts = ['gold', 'food']
+    .map((k) =>
+      amount(
+        k,
+        m[k],
+        0,
+        m.attack ? a.state[k] : Math.min(a.state[k], 30000 - b.state[k]),
+        tr(k === 'gold' ? 'supplyGold' : 'supplyFood'),
+      ),
+    )
+    .join('');
   const body =
     '<div class="split">' +
     list +
@@ -576,6 +587,9 @@ function replayBox(m) {
 }
 function message(entry) {
   switch (entry.type) {
+    case 'order':
+    case 'battleResult':
+      return orderMessage(entry);
     case 'worked':
       return tr('spent', {
         ...entry,
@@ -601,7 +615,10 @@ function message(entry) {
   }
 }
 function logBox(m) {
-  const items = game.log.filter((e) => m.filter === 0 || mine(area(game, e.no)) === (m.filter === 1));
+  const items = game.log.filter(
+    (e) =>
+      m.filter === 0 || (e.owner === game.player || e.defender === game.player) === (m.filter === 1),
+  );
   const list = items
     .map(
       (e) =>
@@ -610,7 +627,7 @@ function logBox(m) {
         '　' +
         place(e.no) +
         '　' +
-        person(factionOf(game, e.no).ruler) +
+        person(e.leader) +
         '</small><div>' +
         message(e) +
         '</div></div>',
@@ -699,6 +716,8 @@ function menu() {
 function contents(m) {
   const r = active(),
     n = r.no;
+  const extra = councilBox(m, r);
+  if (extra) return extra;
   switch (m.type) {
     case 'menu':
       return menu();
@@ -749,7 +768,7 @@ function contents(m) {
           tr('estimate') +
           tr('battleNote') +
           '</p>',
-        btn('reselect', tr('backPick')),
+        btn('reselect', tr('backPick')) + btn('invade', tr('invade'), 'primary'),
         'narrow',
       );
     }
@@ -782,11 +801,12 @@ function renderDialog() {
   cover.innerHTML = contents(modal);
   for (const id of Object.keys(scroll)) if (el(id)) el(id).scrollTop = scroll[id];
   previewGain();
+  previewOrder();
 }
-function openWork(id) {
+function openWork(id, key = 'land') {
   const u = id === undefined ? active().officers.find(Rules.available) : actorByID(active(), id);
   if (!u) return toast(tr('idle'));
-  openModal('civic', { key: 'land', id: u.id, amount: 50 });
+  openModal('civic', { key, id: u.id, ids: [u.id], amount: 50 });
 }
 function syncAmount(key, n, source) {
   const inputs = document.querySelectorAll('input[data-key="' + key + '"]');
@@ -796,6 +816,7 @@ function syncAmount(key, n, source) {
     if (x !== source) x.value = value;
   });
   previewGain();
+  previewOrder();
 }
 function persist() {
   return write('auto', JSON.stringify(game));
@@ -805,12 +826,14 @@ function commit(s, recenter = true) {
   close();
   select(s.focus, recenter);
   persist();
+  resumeDialog();
 }
 async function handle(action) {
   const [key, str] = action.split(':'),
     v = Number(str),
     r = active(),
     m = modal;
+  if (councilAction(key, str, v, m, r)) return;
   switch (key) {
     case 'lang':
       lang = lang === 'zh-Hans' ? 'zh-Hant' : 'zh-Hans';
@@ -898,8 +921,17 @@ async function handle(action) {
     case 'workUnit':
       openWork(m.id);
       return;
+    case 'batchCivic':
+      m.batch = !m.batch;
+      if (!m.batch) m.ids = [m.ids[0] ?? m.id];
+      break;
     case 'unit':
-      if (m.type === 'transfer') {
+      if (m.type === 'civic' && !m.batch) {
+        m.id = v;
+        m.ids = [v];
+        break;
+      }
+      if (m.type === 'transfer' || m.type === 'civic') {
         if (m.ids.includes(v)) m.ids = m.ids.filter((i) => i !== v);
         else if (m.attack && m.ids.length === 5) return toast(tr('noMore'));
         else m.ids.push(v);
@@ -914,7 +946,10 @@ async function handle(action) {
       return;
     case 'perform': {
       const next = copy(game);
-      develop(next, r.no, m.key, m.id, m.amount);
+      for (const id of m.ids) {
+        if (area(next, r.no).state[m.key] === 100) break;
+        develop(next, r.no, m.key, id, m.amount);
+      }
       commit(next, false);
       toast(message(next.log[0]));
       return;
@@ -940,6 +975,7 @@ async function handle(action) {
       return;
     }
     case 'calc':
+      if (!m.food) return toast(tr('needRations'));
       m.type = 'evaluation';
       break;
     case 'reselect':
@@ -957,7 +993,7 @@ async function handle(action) {
       openModal('busy');
       const next = await nextMonth(game);
       commit(next, false);
-      openModal('logs', { filter: 0 });
+      if (!modal) openModal('logs', { filter: 0 });
       return;
     }
   }
@@ -971,6 +1007,7 @@ async function dispatch(action) {
   } catch (e) {
     console.error(e);
     close();
+    resumeDialog();
     toast(tr('failed'));
   } finally {
     locked = false;
@@ -994,3 +1031,5 @@ document.addEventListener('keydown', (e) => {
 const atlas = makeAtlas(el('atlas'), { selected: () => game.focus, select, route: openRoute });
 select(game.focus);
 atlas.focus(game.focus, 1);
+
+resumeDialog();

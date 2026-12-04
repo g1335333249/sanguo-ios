@@ -260,6 +260,20 @@ const Rules = (() => {
         if (order[j].score < order[i].score) [order[i], order[j]] = [order[j], order[i]];
     return order;
   }
-  return { assess, gain, relief, civic, local, attack, priority, months, available, soldiers, random };
+  return {
+    sorted,
+    root,
+    assess,
+    gain,
+    relief,
+    civic,
+    local,
+    attack,
+    priority,
+    months,
+    available,
+    soldiers,
+    random,
+  };
 })();
 if (typeof module !== 'undefined') module.exports = Rules;

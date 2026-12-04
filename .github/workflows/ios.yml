@@ -16,6 +16,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check campaign rules and save migration
+        run: node tests/campaign.cjs
+
       - name: Show toolchain
         run: xcodebuild -version
 
@@ -39,7 +42,9 @@ jobs:
               ONLY_ACTIVE_ARCH=NO build
             app="$RUNNER_TEMP/derived/Build/Products/Release-$sdk/Hegemony.app"
             test -x "$app/Hegemony"
-            test -s "$app/Game/index.html"
+            for asset in index.html orders.js council.js battle.js reserves.js; do
+              test -s "$app/Game/$asset"
+            done
             test -s "$app/Game/Art/a0.jpg"
             for lang in zh-Hans zh-Hant; do
               test -s "$app/Game/Locales/$lang.js"

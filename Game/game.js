@@ -22,10 +22,17 @@ function newGame(scene, player, difficulty) {
     directions: [0, 1, 2, 3, 4, 5],
   });
   game.focus = capital(game);
-  return game;
+  return upgrade(game);
 }
 function record(s, type, params) {
-  s.log.unshift({ year: s.year, month: s.month, type, ...params });
+  s.log.unshift({
+    year: s.year,
+    month: s.month,
+    type,
+    owner: area(s, params.no).faction,
+    leader: factionOf(s, params.no)?.ruler,
+    ...params,
+  });
   s.log.length = Math.min(s.log.length, 300);
 }
 function playerGain(s, r, key, u, amount) {
@@ -58,7 +65,7 @@ function develop(s, no, key, id, amount) {
   actor.flags |= 1;
   record(s, 'worked', { no, id, key, gain, amount, currency });
 }
-// This sample supports detaching officers while the governor stays in place.
+
 function transfer(s, from, to, ids, gold, food) {
   const a = area(s, from),
     b = area(s, to);
@@ -70,7 +77,7 @@ function transfer(s, from, to, ids, gold, food) {
     (b.faction !== 255 && b.faction !== s.player) ||
     !ids.length ||
     new Set(ids).size !== ids.length ||
-    selected.some((u) => !u || u === a.officers[0] || !Rules.available(u))
+    selected.some((u) => !u || !Rules.available(u))
   )
     throw Error('invalid');
   for (const [key, n] of Object.entries({ gold, food })) {
@@ -89,6 +96,7 @@ function transfer(s, from, to, ids, gold, food) {
   b.state.gold += gold;
   b.state.food += food;
   record(s, 'moved', { no: from, to, ids, gold, food });
+  reconcile(s);
   s.focus = to;
 }
 function context(s, r) {
@@ -170,21 +178,23 @@ function settleSeason(s) {
   s.seed = rng.seed;
 }
 function groups(s) {
-  return s.factions.map((f) => ({
-    id: f.id,
-    capitalFirst: area(s, f.order[0]).officers[0].id === f.ruler,
-    regions: f.order.map((no) => {
-      const units = area(s, no).officers,
-        u = units[0];
-      return {
-        no,
-        count: units.length,
-        troops: Rules.soldiers(units),
-        busy: false,
-        rating: Math.floor((u.might + u.intellect + u.charm) / 3),
-      };
-    }),
-  }));
+  return s.factions
+    .filter((f) => f.order.length)
+    .map((f) => ({
+      id: f.id,
+      capitalFirst: area(s, f.order[0]).officers[0].id === f.ruler,
+      regions: f.order.map((no) => {
+        const units = area(s, no).officers,
+          u = units[0];
+        return {
+          no,
+          count: units.length,
+          troops: Rules.soldiers(units),
+          busy: false,
+          rating: Math.floor((u.might + u.intellect + u.charm) / 3),
+        };
+      }),
+    }));
 }
 async function cpuRegion(s, r) {
   const mode = await strategy('priority', {
@@ -226,6 +236,7 @@ async function cpuRegion(s, r) {
       s.seed = result.seed;
       if (result.finished) break;
     }
+    if (cmd === 5 || cmd === 9) cpuOrders(s, r, cmd === 5);
     if (cmd === 13) {
       const plan = await strategy('attack', { context: context(s, r), seed: s.seed });
       r.officers = plan.order.map((id) => actorByID(r, id));
@@ -238,19 +249,35 @@ async function cpuRegion(s, r) {
           ids: plan.chosen,
           count: plan.troops,
         });
-      if (plan.launch) break;
+      if (plan.launch) {
+        const food = Math.min(r.state.food, plan.food);
+        if (food && !allied(factionOf(s, r.no), factionOf(s, plan.target)))
+          startWar(s, r.no, plan.target, plan.chosen, plan.gold, food);
+        break;
+      }
     }
   }
 }
 // Run against a copy and commit once. A failed bridge request cannot consume a turn.
 async function nextMonth(original) {
   const s = copy(original);
-  const order = await strategy('months', { groups: groups(s) });
-  for (const f of order) {
-    s.factions[f.id].order = f.regions;
-    if (f.id === s.player) continue;
-    for (const no of f.regions) await cpuRegion(s, area(s, no));
+  if (s.battle || outcome(s)) throw Error('turn unavailable');
+  if (!s.pending) {
+    const order = await strategy('months', { groups: groups(s) });
+    s.pending = [];
+    for (const f of order) {
+      s.factions[f.id].order = f.regions;
+      if (f.id !== s.player) for (const no of f.regions) s.pending.push({ id: f.id, no });
+    }
   }
+  while (s.pending.length) {
+    const { id, no } = s.pending.shift();
+    if (area(s, no).faction !== id) continue;
+    await cpuRegion(s, area(s, no));
+    if (s.battle || outcome(s)) return s;
+  }
+  delete s.pending;
+  refreshMarket(s);
   s.month++;
   if (s.month > 12) {
     s.year++;
