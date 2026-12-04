@@ -1,0 +1,64 @@
+name: Build iOS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Show toolchain
+        run: xcodebuild -version
+
+      - name: Compile and package both targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          products="$RUNNER_TEMP/products"
+          mkdir -p "$products" "$RUNNER_TEMP/Payload"
+          for sdk in iphonesimulator iphoneos; do
+            if [[ "$sdk" == iphonesimulator ]]; then
+              destination='generic/platform=iOS Simulator'
+            else
+              destination='generic/platform=iOS'
+            fi
+            xcodebuild -project Hegemony.xcodeproj \
+              -scheme Hegemony -configuration Release \
+              -sdk "$sdk" -destination "$destination" \
+              -derivedDataPath "$RUNNER_TEMP/derived" \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+              ONLY_ACTIVE_ARCH=NO build
+            app="$RUNNER_TEMP/derived/Build/Products/Release-$sdk/Hegemony.app"
+            test -x "$app/Hegemony"
+            test -s "$app/Game/index.html"
+            test -s "$app/Game/Art/a0.jpg"
+            for lang in zh-Hans zh-Hant; do
+              test -s "$app/Game/Locales/$lang.js"
+              test -s "$app/$lang.lproj/InfoPlist.strings"
+            done
+            if [[ "$sdk" == iphonesimulator ]]; then
+              codesign --force --sign - "$app"
+              ditto -c -k --keepParent "$app" "$products/Hegemony-simulator.zip"
+            else
+              ditto "$app" "$RUNNER_TEMP/Payload/Hegemony.app"
+              ditto -c -k --keepParent "$RUNNER_TEMP/Payload" "$products/Hegemony-unsigned.ipa"
+            fi
+          done
+
+      - name: Upload simulator app and unsigned IPA
+        uses: actions/upload-artifact@v6
+        with:
+          name: Hegemony-iOS-${{ github.run_number }}
+          path: ${{ runner.temp }}/products/*
+          if-no-files-found: error
+          compression-level: 0
+
