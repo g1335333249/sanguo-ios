@@ -165,7 +165,7 @@ function render() {
     date(game) +
     '</b></div>' +
     '<span class="spacer"></span>' +
-    btn('new', scene + ' ' + icon('chevron-down'), 'hud') +
+    (net.room?.game ? '<span>'+scene+'</span>' : btn('new', scene + ' ' + icon('chevron-down'), 'hud')) +
     btn('logs', icon('journal-text') + tr('logs'), 'hud') +
     '<span class="divider"></span>' +
     languageButton() +
@@ -453,6 +453,7 @@ function neighborList(n, mode, ids = geo(n).slots.filter(Boolean)) {
   );
 }
 function openRoute(from, to) {
+  if (net.room?.game && net.room.actor !== net.room.me) return toast(tr('notYourTurn'));
   if (!to || !geo(from).slots.includes(to)) return toast(tr('adjacentOnly'));
   const dest = area(game, to),
     attack = dest.faction !== 255 && !mine(dest);
@@ -664,12 +665,13 @@ function newBox(m) {
   );
 }
 function menu() {
+  if(net.room?.game) return dialog(tr('roomLobby'), '<p>'+tr('roomCode')+' '+safeText(net.room.code)+'</p>',netBtn('title','modeMenu'),'narrow');
   const save = loadGame('manual');
   return dialog(
     tr('title') + ' · ' + tr('sample'),
     '<div class="stack">' +
       btn('new', tr('new')) +
-      btn('replay', tr('replay')) +
+      netBtn('title','modeMenu') + btn('replay', tr('replay')) +
       '<div class="options">' +
       btn('save', tr('stored')) +
       btn('load', tr('load'), 'minor', !save) +
@@ -798,9 +800,10 @@ function syncAmount(key, n, source) {
   previewOrder();
 }
 function persist() {
-  return write('auto', JSON.stringify(game));
+  return net.room?.game ? false : write('auto', JSON.stringify(game));
 }
 function commit(s, recenter = true) {
+  if (net.room?.game) throw Error('Online command must be confirmed by the room');
   game = s;
   close();
   select(s.focus, recenter);
@@ -812,6 +815,7 @@ async function handle(action) {
     v = Number(str),
     r = active(),
     m = modal;
+  if (await interceptNet(key,str)) return;
   if (['answer', 'nextVisit', 'fastCourt'].includes(key)) return stepCourt(key, str);
   if (councilAction(key, str, v, m, r)) return;
   switch (key) {
@@ -1016,5 +1020,4 @@ document.addEventListener('keydown', (e) => {
 const atlas = makeAtlas(el('atlas'), { selected: () => game.focus, select, route: openRoute });
 select(game.focus);
 atlas.focus(game.focus, 1);
-
-resumeDialog();
+netInit();

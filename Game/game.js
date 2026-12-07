@@ -173,7 +173,7 @@ function settleSeason(s) {
       }
       st[key] = harvest ? f((Rules.soldiers(r.officers) * (30 + rng.draw(71))) / 100) : rng.draw(cost);
     } else st[key] = Math.min(30000, st[key] - cost);
-    if (r.faction === s.player) record(s, 'income', { no: r.no, key, change: st[key] - previous });
+    if ((s.humans || [s.player]).includes(r.faction)) record(s, 'income', { no: r.no, key, change: st[key] - previous });
   }
   s.seed = rng.seed;
 }
@@ -258,17 +258,21 @@ async function cpuRegion(s, r) {
     }
   }
 }
+function campaignFinished(s) {
+  if (!s.humans) return !!outcome(s);
+  return !s.humans.some(id => s.factions[id].order.length) || s.factions.filter(f => f.order.length).length <= 1;
+}
 // Run against a copy and commit once. A failed bridge request cannot consume a turn.
 async function nextMonth(original) {
   const s = copy(original);
-  if (s.battle || s.court || outcome(s)) throw Error('turn unavailable');
+  if (s.battle || s.court || campaignFinished(s)) throw Error('turn unavailable');
   if (!s.pending) {
     const order = await strategy('months', { groups: groups(s) });
     s.pending = [];
     s.lastProvince = capital(s);
     for (const f of order) {
       s.factions[f.id].order = f.regions;
-      if (f.id !== s.player)
+      if (!(s.humans || [s.player]).includes(f.id))
         for (const [i, no] of f.regions.entries()) s.pending.push({ id: f.id, no, announce: i === 0 });
     }
   }
@@ -283,7 +287,7 @@ async function nextMonth(original) {
     s.pending.shift();
     if (area(s, no).faction !== id) continue;
     await cpuRegion(s, area(s, no));
-    if (s.battle || s.court || outcome(s)) return s;
+    if (s.battle || s.court || campaignFinished(s)) return s;
   }
   delete s.pending;
   delete s.lastProvince;

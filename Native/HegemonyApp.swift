@@ -22,7 +22,7 @@ private struct BoardView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         let controller = context.coordinator
-        for name in ["strategy", "save"] {
+        for name in ["strategy", "save", "roomRequest"] {
             config.userContentController.addScriptMessageHandler(controller, contentWorld: .page, name: name)
         }
         let view = WKWebView(frame: .zero, configuration: config)
@@ -39,6 +39,7 @@ private struct BoardView: UIViewRepresentable {
 
     @MainActor
     final class Controller: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
+        private let roomSession = URLSession(configuration: .ephemeral, delegate: RoomRedirectPolicy(), delegateQueue: nil)
         private let store = GameStore(folder: FileManager.default.urls(
             for: .applicationSupportDirectory, in: .userDomainMask
         )[0].appendingPathComponent("Saves", isDirectory: true))
@@ -78,6 +79,22 @@ private struct BoardView: UIViewRepresentable {
                     }
                     try store.write(key, value: value)
                     return (true, nil)
+                case "roomRequest":
+                    guard let raw = body["url"] as? String, let url = URL(string: raw),
+                          ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+                          url.host != nil, url.user == nil, url.password == nil,
+                          let token = body["token"] as? String, let json = body["body"] as? String
+                    else { throw StrategyBridge.Failure.invalidRequest }
+                    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+                    request.httpMethod = json.isEmpty ? "GET" : "POST"
+                    if !token.isEmpty { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+                    if !json.isEmpty {
+                        request.httpBody = Data(json.utf8)
+                        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                    }
+                    let (bytes, response) = try await roomSession.data(for: request)
+                    guard let http = response as? HTTPURLResponse else { throw StrategyBridge.Failure.invalidRequest }
+                    return (["status": http.statusCode, "text": String(decoding: bytes, as: UTF8.self)], nil)
                 case "strategy":
                     guard let action = body["action"] as? String, let payload = body["payload"] else {
                         throw StrategyBridge.Failure.invalidRequest
@@ -90,5 +107,14 @@ private struct BoardView: UIViewRepresentable {
                 return (nil, error.localizedDescription)
             }
         }
+    }
+}
+
+private final class RoomRedirectPolicy: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
     }
 }

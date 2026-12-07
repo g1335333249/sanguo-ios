@@ -209,7 +209,7 @@ function mountScene() {
     });
     const visit = game.court;
     if (visit.phase === 'ride' && !fastCourt) sound.startRide(document.querySelector('.courier'));
-    if (visit.phase !== 'audience')
+    if (!net.room?.game && visit.phase !== 'audience')
       courtTimer = setTimeout(
         () => {
           if (

@@ -113,7 +113,7 @@ function arrive(s) {
     return;
   }
   visit.phase = 'audience';
-  if (visit.recipient !== s.player) {
+  if (!(s.humans || [s.player]).includes(visit.recipient)) {
     const sender = s.factions[visit.sender],
       recipient = s.factions[visit.recipient];
     const rng = Rules.random(s.seed),

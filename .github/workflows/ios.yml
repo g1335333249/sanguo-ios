@@ -19,6 +19,13 @@ jobs:
       - name: Check campaign rules and save migration
         run: node tests/campaign.cjs
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Check multiplayer rooms and reconnect
+        run: node tests/rooms.cjs
+
       - name: Show toolchain
         run: xcodebuild -version
 
@@ -42,7 +49,9 @@ jobs:
               ONLY_ACTIVE_ARCH=NO build
             app="$RUNNER_TEMP/derived/Build/Products/Release-$sdk/Hegemony.app"
             test -x "$app/Hegemony"
-            for asset in index.html orders.js council.js battle.js reserves.js battlefields.js diplomacy.js presentation.js field-view.js Art/courier-gallop.png Art/campaign-atlas.jpg Art/envoy.png Art/field-units.png Audio/campaign.m4a Audio/audience.m4a Audio/battle.m4a Audio/confirm.wav Audio/cursor.wav Audio/cancel.wav; do
+            test "$(/usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsLocalNetworking" "$app/Info.plist")" = true
+            /usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" "$app/Info.plist"
+            for asset in index.html network.js orders.js council.js battle.js reserves.js battlefields.js diplomacy.js presentation.js field-view.js Art/courier-gallop.png Art/campaign-atlas.jpg Art/envoy.png Art/field-units.png Audio/campaign.m4a Audio/audience.m4a Audio/battle.m4a Audio/confirm.wav Audio/cursor.wav Audio/cancel.wav; do
               test -s "$app/Game/$asset"
             done
             node tests/media.cjs "$app/Game"
@@ -60,7 +69,11 @@ jobs:
             fi
           done
 
-      - name: Upload simulator app and unsigned IPA
+      - name: Package room server
+        run: |
+          zip -q "$RUNNER_TEMP/products/Hegemony-room-server.zip" server/* tests/rooms.cjs Game/{data,reserves,rules,orders,battlefields,diplomacy,battle,game}.js
+
+      - name: Upload simulator app, unsigned IPA and room server
         uses: actions/upload-artifact@v6
         with:
           name: Hegemony-iOS-${{ github.run_number }}

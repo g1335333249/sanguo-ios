@@ -359,6 +359,10 @@ function allocationBox(m, r) {
   );
 }
 function resumeDialog() {
+  if (net.room?.game && net.room.actor !== net.room.me) {
+    if (game.battle && game.battle.playerSide >= 0) openModal('battle');
+    return;
+  }
   if (game.court) openModal('court');
   else if (game.battle) openModal('battle');
   else if (outcome(game)) openModal('ending');
@@ -367,6 +371,12 @@ function resumeDialog() {
 function battleBox(m) {
   const w = game.battle,
     side = w.playerSide;
+  if (net.room?.game && net.room.actor !== net.room.me) {
+    const current = sideUnits(w,w.turn).find(u=>!u.done);
+    m.id = current.id;
+    return dialog(place(w.to)+' · '+tr('day',{n:w.day}), fieldMarkup(w,current,'watch'),
+      tr('waitRuler',{name:person(game.factions[net.room.actor].ruler)}), 'warDialog');
+  }
   const idle = sideUnits(w, side).filter((o) => !o.done);
   const x = idle.find((o) => o.id === m.id) || idle[0];
   m.id = x.id;
@@ -471,7 +481,7 @@ function councilBox(m, r) {
       return battleBox(m);
     case 'automatic':
     case 'retreat':
-      return confirmBox(m.type, note(m.type), 'fightEnd');
+      return confirmBox(m.type, net.room?.game && m.type==='automatic' ? tr('roomAutoSide') : note(m.type), 'fightEnd');
     case 'result':
     case 'continued':
     case 'ending': {
@@ -502,7 +512,7 @@ function executeOrder(m, r) {
 function councilAction(key, str, v, m, r) {
   switch (key) {
     case 'close':
-      if (game.battle || game.court || game.pending || outcome(game)) {
+      if ((!net.room?.game || net.room.me === net.room.actor) && (game.battle || game.court || game.pending || outcome(game))) {
         resumeDialog();
         return true;
       }

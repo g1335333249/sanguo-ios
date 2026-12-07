@@ -288,7 +288,12 @@ function autoStep(s) {
   fight(s, x.id, x.pos, 'wait');
 }
 function automateWar(s, all = false) {
-  while (s.battle && (all || s.battle.turn !== tacticalPlayer(s))) autoStep(s);
+  while (s.battle) {
+    const w = s.battle;
+    const human = s.humans ? s.humans.includes(area(s, w.turn ? w.to : w.from).faction) : w.turn === tacticalPlayer(s);
+    if (human && !all) break;
+    autoStep(s);
+  }
 }
 function outcome(s) {
   if (!s.factions[s.player].order.length) return 'lost';
