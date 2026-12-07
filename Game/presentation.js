@@ -25,6 +25,32 @@ const sound = (() => {
       if (a.paused) a.play().catch(() => {});
     }
   }
+  let rider = null;
+  function syncHooves() {
+    if (!rider?.isConnected || !started || muted || document.hidden) return;
+    const run = rider.getAnimations().find((animation) => animation.animationName === 'dispatchRide');
+    if (!run || !['pending', 'running'].includes(run.playState)) return;
+    const a = audio('hooves', false);
+    if (a.paused) {
+      a.loop = true;
+      a.currentTime = a.duration > 0 ? (Number(run.currentTime) / 1000) % a.duration : 0;
+      a.play().catch(() => {});
+    }
+  }
+  function endRide() {
+    rider = null;
+    effects.get('hooves')?.pause();
+  }
+  function startRide(horse) {
+    if (!horse || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    rider = horse;
+    const finish = (e) => {
+      if (rider === horse && e.animationName === 'dispatchRide') endRide();
+    };
+    horse.addEventListener('animationend', finish);
+    horse.addEventListener('animationcancel', finish);
+    syncHooves();
+  }
   function scene(name) {
     if (active !== name) {
       players.get(active)?.pause();
@@ -37,18 +63,25 @@ const sound = (() => {
     write('muted', muted ? '1' : '0');
     if (muted) {
       for (const a of [...players.values(), ...effects.values()]) a.pause();
-    } else play();
+    } else {
+      play();
+      syncHooves();
+    }
   }
   function touch() {
     started = true;
     play();
+    syncHooves();
   }
   document.addEventListener('pointerup', touch, true);
   document.addEventListener('keydown', touch, true);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       for (const a of [...players.values(), ...effects.values()]) a.pause();
-    } else play();
+    } else {
+      play();
+      syncHooves();
+    }
   });
   document.addEventListener(
     'click',
@@ -69,7 +102,7 @@ const sound = (() => {
     },
     true,
   );
-  return { scene, toggle, muted: () => muted };
+  return { scene, toggle, startRide, endRide, muted: () => muted };
 })();
 let fastCourt = false,
   courtTimer = 0,
@@ -101,6 +134,7 @@ function courtBox() {
       '　' +
       person(game.factions[v.sender].ruler) +
       '</small><h2>' +
+      portrait({ id: v.envoy }, 'envoyFace') +
       person(v.envoy) +
       '</h2><p>' +
       courtStatus(v) +
@@ -174,6 +208,7 @@ function mountScene() {
       if (generation === sceneGeneration) frameVisit();
     });
     const visit = game.court;
+    if (visit.phase === 'ride' && !fastCourt) sound.startRide(document.querySelector('.courier'));
     if (visit.phase !== 'audience')
       courtTimer = setTimeout(
         () => {

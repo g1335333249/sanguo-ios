@@ -376,7 +376,7 @@ function battleBox(m) {
     '<div class="warLayout">' +
     board +
     '<aside class="warRail"><div class="warGeneral">' +
-    portrait({ id: x.id, might: x.might, intellect: x.iq }) +
+    portrait(x) +
     '<div><b>' +
     person(x.id) +
     '</b><small>' +

@@ -65,34 +65,6 @@ function color(id) {
   if (id === 281) return palette[0];
   return palette[id % palette.length];
 }
-const sheets = {
-  1: [2, 0, 1, 40, 41, 55, 4, 3, 8],
-  2: [7, 5, 220, 281, 255, 52, -1, -2, -3],
-  4: [9, 6, 10, 11, 12, 13, 14, 18, 16, 150, 151, 266, 231, 98, 209, 298],
-  5: [182, 269, 168, 158, 56, 58, 54, 89, 225, 156, 35, 166, -4, -5, -6, -7],
-};
-function portrait(u, extra = '') {
-  let id = u.id;
-  if (!Object.values(sheets).some((a) => a.includes(id))) {
-    const pool = u.might > u.intellect ? [-1, -3, -6, -7] : [-2, -4, -5];
-    id = pool[id % pool.length];
-  }
-  const page = Object.keys(sheets).find((k) => sheets[k].includes(id));
-  const index = sheets[page].indexOf(id),
-    n = Math.sqrt(sheets[page].length);
-  const xy = [index % n, Math.floor(index / n)].map((x) => (100 * x) / (n - 1) + '%').join(' ');
-  return (
-    '<span class="face ' +
-    extra +
-    '" style="--pic:var(--p' +
-    page +
-    ');--grid:' +
-    n * 100 +
-    '%;--xy:' +
-    xy +
-    '"></span>'
-  );
-}
 for (const key of Object.keys(sheets))
   document.documentElement.style.setProperty('--p' + key, 'url("' + art('a' + key + '.jpg') + '")');
 const icon = (name) => '<i aria-hidden="true">&#x' + icons[name] + ';</i>';
@@ -790,6 +762,7 @@ function contents(m) {
 }
 function renderDialog() {
   clearTimeout(courtTimer);
+  sound.endRide();
   sound.scene(game.battle ? 'battle' : game.court?.phase === 'audience' ? 'audience' : 'campaign');
   const cover = el('cover');
   cover.hidden = !modal;

@@ -1129,7 +1129,7 @@ body:has(#cover[data-type='court']) #tools {
   height: 100%;
   transform: scaleX(var(--face));
   background: var(--riders) left center / 400% 100% no-repeat;
-  animation: gallop 0.46s steps(4, end) infinite;
+  animation: gallop 0.426s steps(4, end) infinite;
 }
 @keyframes gallop {
   to {
@@ -1154,6 +1154,14 @@ body:has(#cover[data-type='court']) #tools {
 }
 .audienceCourt h2 {
   margin: 0.3rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.audienceCourt .envoyFace {
+  width: 1.75em;
+  height: 1.75em;
+  flex-shrink: 0;
 }
 .courtEnvoy {
   height: 100%;

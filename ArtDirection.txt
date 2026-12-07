@@ -1,4 +1,4 @@
-美术素材由内置 ImageGen 生成。地图参考卡带剧本地图，文字与国号在游戏中单独绘制。43 位武将有单独肖像，其余使用 7 张通用肖像。图集按行从左到右排列，编号映射见 Game/interface.js。
+美术素材由内置 ImageGen 生成。地图参考卡带剧本地图，文字与国号在游戏中单独绘制。352 位具名武将各占一个专属画格。原图集的 7 个通用画格保留在图中，游戏不再分配这些画格。图集按行从左到右排列，编号映射见 Game/portraits.js。
 
 Game/Art/a0.jpg
 Create a masterpiece landscape-format 16:10 full-bleed illustrated physical terrain map for a premium Chinese Three Kingdoms grand strategy game. No text ANYWHERE. Use the very small retro pixel screenshot ONLY as geographic layout reference: the rectangular map region from x16-240 y16-160 becomes the entire artwork, discard all black bars, symbols, numbers, borders, regions and UI. Design a new exquisite handpainted late imperial Chinese blue-and-green landscape atlas on warm pale antique silk, mineral malachite jade mountains, rich ultramarine and emerald water with finely drawn rippling white waves, thin elegant muted teal rivers, luminous pale straw gold plains, scattered little groves, winding footpaths, miniature sails and cloud wisps. Rich color, tiny precise ink hatching, atmospheric depth, beautiful detailed organic land. Flat overhead atlas perspective with miniature Chinese shanshui elevation mountain groups along northwestern western and southern boundaries, open luminous central plains. Mainland fills almost whole image; only a small inlet in upper right, sea on far right edge and bottom right corner (coast goes from 98% across at 62% height to 45% across at 98% height). All other areas are LAND. No horizon. No typography, no boxes, NO labels, no cities, no icons, no numbers, NO artificial borders, no octagons, no decorative edges.
@@ -20,3 +20,95 @@ Produce a square 4 by 4 contact sheet of SIXTEEN perfectly equal square ancient 
 
 Assets.xcassets/AppIcon.appiconset/AppIcon.png
 Square premium mobile strategy game icon. A magnificent ornate Chinese bronze-gold tiger commander helmet, big tiger face decoration and vivid scarlet plume, worn by a fierce Sun Jian warrior with black trimmed beard glaring to the left. Extremely tight face and helmet closeup, warm dramatic rim light and deep jade black background. Embossed bronze detail and dramatic composition, strong gold red teal palette. Match the TOP LEFT portrait of the reference, a single portrait filling entire square, no grid. Full bleed opaque square, NO text, no frame, no round corners, no logo.
+
+0.4 新增肖像，内置 ImageGen。每页提示词采用以下模板，按名单逐行代入。
+A production portrait sprite atlas for a traditional Chinese Three Kingdoms strategy videogame. Perfectly square, equal rows and columns, no lines, margins, inscriptions or lettering. Every tile contains one centered individual head-and-shoulders portrait. Distinct painterly faces, oil and gouache, natural skin, Han lacquer, silk and bronze, dark muted jade-charcoal backdrop, warm left light. Vary silhouette, gaze, complexion, age and facial hair. Use military or court costume appropriate for each identity. Subjects in strict row-major order.
+
+Game/Art/a6.jpg (5 × 5)
+徐荣、高沛、公孙越、田丰、袁熙
+袁谭、袁尚、郭图、颜良、高干
+高览、焦触、潘凤、审配、张顗
+沮授、陈宫、夏侯渊、曹洪、曹昂
+曹仁、乐进、真良、袁胤、真越
+
+Game/Art/a7.jpg (5 × 5)
+曹纯、贾诩、王允、韩嵩、许靖
+黄祖、贾华、虞翻、韩遂、阚泽
+纪灵、蔡瑁、严颜、朱治、韩暹
+宋忠、辛评、张资、黄权、侯选
+邓义、文聘、高定、李严、吴兰
+
+Game/Art/a8.jpg (5 × 5)
+蔡勋、刘磐、华雄、朱然、丁奉
+朱灵、钟繇、郭汜、乐就、程银
+张南、吕公、曹豹、孙乾、张英
+张勋、陈震、赵岑、吴懿、李儒
+张任、马延、夏侯恩、文丑、陈登
+
+Game/Art/a9.jpg (5 × 5)
+陈武、陈兰、成宜、周泰、逢纪
+董和、伊籍、董旻、李肃、张郃
+许昌、糜竺、糜芳、武安国、蒋义渠
+樊稠、毛玠、孟达、杨怀、刘勋
+雷铜、刘岱、王粲、梁刚、凌操
+
+Game/Art/a10.jpg (5 × 5)
+吕凯、吕义、胡轸、李异、冷苞
+王匡、华歆、李通、李典、李丰
+雷薄、张邈、张允、吕建、杨秋
+李珪、王累、张济、宋宪、张绣
+吕范、黄琬、吕虔、张松、阎圃
+
+Game/Art/a11.jpg (5 × 5)
+荀彧、荀谌、于禁、吕蒙、郭嘉
+徐晃、王楷、郭淮、夏侯楙、程昱
+桓阶、满宠、陈矫、郝萌、魏延
+许汜、魏续、侯成、马铁、王威
+霍峻、周仓、陈嬉、淳于琼、张卫
+
+Game/Art/a12.jpg (5 × 5)
+臧志、王忠、高顺、简雍、张横
+李恢、徐庶、马岱、庞德、梁兴
+邓贤、费诗、王修、韩浩、马玩
+傅干、杨昂、杜袭、杨平、杨松
+杨任、杨柏、甘宁、法正、庞统
+
+Game/Art/a13.jpg (5 × 5)
+黄衡、辛毗、刘晔、潘璋、顾雍
+刘巴、宋谦、李堪、吕常、廖化
+马休、刘琮、鲁肃、刘琦、董袭
+孙瑜、凌统、张昭、陆绩、许褚
+郝昭、孙桓、夏侯霸、陆逊、曹真
+
+Game/Art/a14.jpg (5 × 5)
+张纮、关平、霍荣、孙翊、吕旷
+典满、朱桓、郭奕、牛金、杨修
+蔡和、严峻、谭雄、诸葛瑾、赵统
+杨洪、吕翔、马忠、徐商、步骘
+徐盛、蔡中、贾逵、杨龄、程秉
+
+Game/Art/a15.jpg (5 × 5)
+尚举、全琮、曹休、陈群、王平
+邢道荣、薛综、蒋琬、曹彰、夏侯威
+夏侯德、关兴、张休、吴班、夏侯尚
+曹植、张苞、尚宠、刘循、陈应
+刘封、周鲂、陈式、赵应、庞柔
+
+Game/Art/a16.jpg (5 × 5)
+马良、张承、张温、刘延、关索
+鲍隆、雍闿、夏侯惠、邓芝、董允
+马谡、孟优、曹礼、朵思王、刘豹
+阿会喃、赵累、张嶷、吕霸、傅士仁
+张达、曹叡、金环结、范疆、庞义
+
+Game/Art/a17.jpg (5 × 5)
+潘濬、董荼那、张著、杨仪、沙摩柯
+张虎、谢雄、朱褒、文钦、孙礼
+陈泰、公孙渊、曹睿、邓艾、毋丘俭
+郭攸之、夏侯和、诸葛恪、张翼、傅彤
+尹默、王双、程武、鲍信、姜维
+
+Game/Art/a18.jpg (3 × 3)
+刘禅、孙登、司马师
+诸葛诞、司马昭、钟会
+曹爽、孙和、孙亮

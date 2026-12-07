@@ -45,6 +45,7 @@ jobs:
             for asset in index.html orders.js council.js battle.js reserves.js battlefields.js diplomacy.js presentation.js field-view.js Art/courier-gallop.png Art/campaign-atlas.jpg Art/envoy.png Art/field-units.png Audio/campaign.m4a Audio/audience.m4a Audio/battle.m4a Audio/confirm.wav Audio/cursor.wav Audio/cancel.wav; do
               test -s "$app/Game/$asset"
             done
+            node tests/media.cjs "$app/Game"
             test -s "$app/Game/Art/a0.jpg"
             for lang in zh-Hans zh-Hant; do
               test -s "$app/Game/Locales/$lang.js"
