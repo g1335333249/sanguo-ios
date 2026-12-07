@@ -261,22 +261,32 @@ async function cpuRegion(s, r) {
 // Run against a copy and commit once. A failed bridge request cannot consume a turn.
 async function nextMonth(original) {
   const s = copy(original);
-  if (s.battle || outcome(s)) throw Error('turn unavailable');
+  if (s.battle || s.court || outcome(s)) throw Error('turn unavailable');
   if (!s.pending) {
     const order = await strategy('months', { groups: groups(s) });
     s.pending = [];
+    s.lastProvince = capital(s);
     for (const f of order) {
       s.factions[f.id].order = f.regions;
-      if (f.id !== s.player) for (const no of f.regions) s.pending.push({ id: f.id, no });
+      if (f.id !== s.player)
+        for (const [i, no] of f.regions.entries()) s.pending.push({ id: f.id, no, announce: i === 0 });
     }
   }
   while (s.pending.length) {
-    const { id, no } = s.pending.shift();
+    const step = s.pending[0];
+    const { id, no } = step;
+    if (step.announce && area(s, no).faction === id) {
+      step.announce = false;
+      announceFaction(s, area(s, no));
+      return s;
+    }
+    s.pending.shift();
     if (area(s, no).faction !== id) continue;
     await cpuRegion(s, area(s, no));
-    if (s.battle || outcome(s)) return s;
+    if (s.battle || s.court || outcome(s)) return s;
   }
   delete s.pending;
+  delete s.lastProvince;
   refreshMarket(s);
   s.month++;
   if (s.month > 12) {

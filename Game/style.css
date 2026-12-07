@@ -899,3 +899,324 @@ meter::-webkit-meter-optimum-value {
   background: #51d7c4;
   box-shadow: inset 0 0 0 4px #fff0ae;
 }
+
+/* Tactical field and the mounted envoy share the campaign's painted palette. */
+#cover[data-type='battle'] {
+  padding-block: 0.25rem;
+  background: #071a1be8;
+}
+.warDialog {
+  width: 100%;
+  height: 100%;
+  padding: 0.1rem 0.65rem 0.25rem;
+}
+.warDialog .body {
+  padding: 0.25rem 0;
+  overflow: hidden;
+  display: flex;
+}
+.warDialog header {
+  height: 2.65rem;
+}
+.warDialog footer {
+  padding: 0.24rem 0;
+  min-height: 2.6rem;
+}
+.warLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(10rem, 19%, 17rem);
+  gap: 0.5rem;
+  width: 100%;
+  height: 100%;
+}
+.battleViewport {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  position: relative;
+  background: radial-gradient(#4c5d43, #172e2d);
+  border: 1px solid #a28d58;
+  scrollbar-width: thin;
+}
+.groundMap {
+  margin: auto;
+  position: relative;
+  overflow: hidden;
+}
+#fieldPaint {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.squareTile {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  clip-path: none;
+  background: transparent;
+  border: 0;
+  border-radius: 20%;
+  padding: 0;
+  touch-action: pan-x pan-y;
+  line-height: 1;
+}
+.squareTile.legal:not(.ours):not(.theirs)::after {
+  content: '';
+  position: absolute;
+  inset: 15%;
+  border: 1px solid #fff3b9aa;
+  border-radius: 50%;
+  background: #ffefa91c;
+}
+.squareTile.ours {
+  touch-action: none;
+}
+.squareTile.ours,
+.squareTile.theirs,
+.squareTile.active,
+.squareTile.theirs.legal {
+  background: transparent;
+  box-shadow: none;
+}
+.squareTile .standard {
+  background: linear-gradient(#29616b, #183c48);
+  border: 1px solid #e0c990;
+  color: #fff7db;
+  padding: 2px 3px;
+  font-size: clamp(8px, 1.55vh, 14px);
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  box-shadow: 0 2px 3px #17251faa;
+  font-weight: 700;
+}
+.squareTile.theirs .standard {
+  background: linear-gradient(#a0543d, #6e312c);
+}
+.squareTile.active .standard,
+.squareTile.theirs.legal .standard {
+  outline: 2px solid #ffda70;
+}
+.squareTile b {
+  font:
+    bold clamp(9px, 1.75vh, 16px) Georgia,
+    serif;
+  background: #142b29da;
+  padding: 1px 4px;
+  color: #fff3cf;
+}
+.squareTile.spent .standard {
+  filter: saturate(0.38);
+}
+.warRail {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.56rem;
+  overflow: auto;
+  min-height: 0;
+}
+.warGeneral {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.warGeneral .face {
+  border: 1px solid #bba268;
+}
+.warGeneral small,
+.warGeneral b {
+  display: block;
+}
+.warGeneral b {
+  font: 1.45rem var(--call);
+}
+.warOrders,
+.warZoom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+}
+.warRail .minor {
+  padding: 0.3rem;
+  min-height: 2.35rem;
+}
+.warRail > small {
+  font-size: 0.83rem;
+  color: var(--muted);
+}
+#cover[data-type='court'] {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+  overflow: hidden;
+}
+body:has(#cover[data-type='court']) #district,
+body:has(#cover[data-type='court']) #tools {
+  display: none;
+}
+.courtOverlay {
+  position: absolute;
+  inset: 0;
+}
+.courtRibbon {
+  position: absolute;
+  bottom: max(0.65rem, env(safe-area-inset-bottom));
+  left: max(0.75rem, env(safe-area-inset-left));
+  right: max(0.75rem, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  background: linear-gradient(105deg, #102d2df7, #1c3835fa);
+  border: 1px solid #a98e53;
+  border-left: 4px solid #e0bd76;
+  padding: 0.6rem 0.85rem;
+  box-shadow: 0 3px 22px #071a1b80;
+}
+.courtRibbon small,
+.courtRibbon strong {
+  display: block;
+}
+.courtRibbon small,
+.audienceCourt small {
+  color: var(--gold);
+}
+.courtRibbon nav {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+  flex-shrink: 0;
+}
+.courtRibbon button {
+  padding-inline: 0.55rem;
+  min-height: 2.6rem;
+}
+.courier {
+  pointer-events: none;
+  position: absolute;
+  left: var(--sx);
+  top: var(--sy);
+  width: 5rem;
+  height: 5rem;
+  z-index: 1;
+  animation: dispatchRide 1.05s ease-in-out both;
+  filter: drop-shadow(0 3px 2px #181e15a6);
+}
+@keyframes dispatchRide {
+  from {
+    left: var(--sx);
+    top: var(--sy);
+  }
+  to {
+    left: var(--ex);
+    top: var(--ey);
+  }
+}
+.riderSprite {
+  position: absolute;
+  left: -50%;
+  bottom: 60%;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(var(--face));
+  background: var(--riders) left center / 400% 100% no-repeat;
+  animation: gallop 0.46s steps(4, end) infinite;
+}
+@keyframes gallop {
+  to {
+    background-position: 133.3333% center;
+  }
+}
+.audienceCourt {
+  position: absolute;
+  inset: 12% 12% 24%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(100deg, #122923fa, #294237f5);
+  border: 1px solid var(--gold);
+  box-shadow: 0 0.6rem 4rem #051916ad;
+  padding: 1rem;
+  gap: 2rem;
+}
+.audienceCourt .scroll {
+  max-width: 60%;
+  max-height: 100%;
+}
+.audienceCourt h2 {
+  margin: 0.3rem 0;
+}
+.courtEnvoy {
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0.22rem 0.22rem #020a08aa);
+  animation: enterCourt 0.58s ease-out;
+}
+@keyframes enterCourt {
+  from {
+    transform: translateX(-3rem);
+    opacity: 0.1;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .courier,
+  .riderSprite,
+  .courtEnvoy {
+    animation-duration: 0.001s;
+    animation-iteration-count: 1;
+  }
+  .courier {
+    left: var(--ex);
+    top: var(--ey);
+  }
+}
+
+.squareTile .warPiece {
+  position: absolute;
+  inset: -18% -10% 6%;
+  background: var(--fieldUnits) var(--piece) center/400% 100% no-repeat;
+  filter: drop-shadow(0 1px 1px #16291cbd);
+  pointer-events: none;
+}
+.squareTile.ours,
+.squareTile.theirs {
+  justify-content: flex-end;
+  flex-direction: row;
+  align-items: flex-end;
+}
+.squareTile .standard {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(7px, 1.35vh, 12px);
+  padding: 0 2px;
+  z-index: 1;
+}
+.squareTile b {
+  position: absolute;
+  right: 0;
+  top: 0;
+  font-size: clamp(8px, 1.5vh, 13px);
+  line-height: 1;
+  border: 1px solid #dac69180;
+}
+.squareTile.active > .warPiece {
+  filter: drop-shadow(0 0 2px #ffeaa3) drop-shadow(0 1px 1px #382b1a);
+}
+.squareTile:focus-visible {
+  outline: 2px solid #fff2a7;
+}

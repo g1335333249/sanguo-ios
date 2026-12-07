@@ -1,25 +1,69 @@
 'use strict';
-// Tactical prototype. Uses strategic officers and resources, but the board and combat rules
-// are approximations, separate from the ROM-verified decision to launch an expedition.
-const fort = 20;
+const terrainNames = ['field', 'woods', 'hill', 'mountain', 'river', 'village', 'fort'];
+const stepCost = { field: 1, village: 1, fort: 1, hill: 2, woods: 2, mountain: 3, river: 3 };
+const legacyBattle = (w) => !w.width;
+const castleOf = (w) => (legacyBattle(w) ? 20 : w.castle);
 const sideUnits = (w, side) => w.units.filter((x) => x.side === side && x.count);
 const onTile = (w, p) => w.units.find((x) => x.pos === p && x.count);
 const tacticalPlayer = (s) => s.battle.playerSide;
-function adjacentTile(p) {
-  const x = p % 7,
-    y = floor(p / 7),
-    diag = y % 2 ? 1 : -1;
-  return [
-    [x - 1, y],
-    [x + 1, y],
-    [x, y - 1],
-    [x, y + 1],
-    [x + diag, y - 1],
-    [x + diag, y + 1],
-  ]
-    .filter(([a, b]) => a >= 0 && a < 7 && b >= 0 && b < 5)
-    .map(([a, b]) => a + 7 * b);
+function adjacentTile(w, p) {
+  const cols = w.width || 7,
+    rows = w.height || 5,
+    x = p % cols,
+    y = floor(p / cols);
+  const offset = legacyBattle(w) ? (y % 2 ? 1 : -1) : x % 2 ? 1 : -1;
+  const diagonals = legacyBattle(w)
+    ? [
+        [x + offset, y - 1],
+        [x + offset, y + 1],
+      ]
+    : [
+        [x - 1, y + offset],
+        [x + 1, y + offset],
+      ];
+  return [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1], ...diagonals]
+    .filter(([a, b]) => a >= 0 && a < cols && b >= 0 && b < rows)
+    .map(([a, b]) => a + cols * b);
 }
+function deployment(from, to) {
+  const [map, approaches] = battlefields[to - 1];
+  const gate = geo(to).slots.indexOf(from) + 1;
+  const cells = Array.from(map, Number),
+    castle = cells.indexOf(6);
+  function positions(code, anchor) {
+    const list = cells.map((_, i) => i).filter((p) => Number(approaches[p]) === code);
+    // Prefer the central approach square, then cluster troops in the same deployment zone.
+    const mean = list
+      .reduce((s, p) => [s[0] + (p % 13), s[1] + floor(p / 13)], [0, 0])
+      .map((n) => n / list.length);
+    const origin = anchor == null ? mean : [anchor % 13, floor(anchor / 13)];
+    const distance = (p) => ((p % 13) - origin[0]) ** 2 + (floor(p / 13) - origin[1]) ** 2;
+    return list.sort((a, b) => distance(a) - distance(b) || a - b);
+  }
+  return {
+    terrain: cells.map((i) => terrainNames[i]),
+    castle,
+    attack: positions(gate),
+    defend: positions(7, castle),
+  };
+}
+// Weighted flood fill from one unit; only empty cells may be crossed.
+function destinations(w, unit) {
+  const budget = legacyBattle(w) ? 1 : 5,
+    cost = new Map([[unit.pos, 0]]),
+    queue = [unit.pos];
+  for (let i = 0; i < queue.length; i++)
+    for (const p of adjacentTile(w, queue[i])) {
+      if (onTile(w, p)) continue;
+      const n = cost.get(queue[i]) + (legacyBattle(w) ? 1 : stepCost[w.terrain[p]]);
+      if (n > budget || n >= (cost.get(p) ?? Infinity)) continue;
+      cost.set(p, n);
+      queue.push(p);
+    }
+  cost.delete(unit.pos);
+  return cost;
+}
+
 function buildUnit(u, pos, side) {
   return {
     id: u.id,
@@ -73,7 +117,7 @@ function startWar(s, from, to, ids, gold, food) {
     .filter((u) => u.troops)
     .sort((u, v) => v.troops - u.troops)
     .slice(0, 5);
-  const land = Rules.random(to * 48271);
+  const field = deployment(from, to);
   const w = (s.battle = {
     from,
     to,
@@ -83,12 +127,13 @@ function startWar(s, from, to, ids, gold, food) {
     gold,
     food: [food, b.state.food],
     spies: spies.map((u) => u.id),
-    terrain: Array.from({ length: 35 }, (_, p) =>
-      p === fort ? 'fort' : land.draw(5) === 0 ? 'woods' : 'field',
-    ),
+    width: 13,
+    height: 12,
+    castle: field.castle,
+    terrain: field.terrain,
     units: [
-      ...force.map((u, i) => buildUnit(u, [14, 7, 21, 0, 28][i], 0)),
-      ...defense.map((u, i) => buildUnit(u, [fort, 12, 26, 6, 34][i], 1)),
+      ...force.map((u, i) => buildUnit(u, field.attack[i], 0)),
+      ...defense.map((u, i) => buildUnit(u, field.defend[i], 1)),
     ],
   });
   for (const u of force) u.flags |= 1;
@@ -142,10 +187,11 @@ function finishWar(s, winner) {
   if (w.playerSide >= 0) s.focus = winner === 0 && f.id === s.player ? b.no : capital(s) || b.no;
   delete s.battle;
 }
-function legalTile(w, x, p, mode) {
-  if (!x || x.done || !x.count || x.side !== w.turn || !adjacentTile(x.pos).includes(p)) return false;
+function legalTile(w, x, p, mode, reachable) {
+  if (!x || x.done || !x.count || x.side !== w.turn) return false;
   const target = onTile(w, p);
-  return target ? target.side !== x.side : ['strike', 'travel'].includes(mode);
+  if (target) return target.side !== x.side && adjacentTile(w, x.pos).includes(p);
+  return ['strike', 'travel'].includes(mode) && (reachable || destinations(w, x)).has(p);
 }
 function fight(s, id, pos, mode) {
   const w = s.battle,
@@ -166,8 +212,12 @@ function fight(s, id, pos, mode) {
   else {
     const rng = Rules.random(s.seed);
     const hit = (a, b, factor) => {
-      const defense = w.terrain[b.pos] === 'fort' ? 1.3 : w.terrain[b.pos] === 'woods' ? 1.15 : 1;
-      const helpers = adjacentTile(b.pos).filter((p) => onTile(w, p)?.side === a.side).length;
+      const defense =
+        w.terrain[b.pos] === 'fort'
+          ? 1.3
+          : { mountain: 1.35, hill: 1.18, woods: 1.15, village: 1.1, river: 0.85 }[w.terrain[b.pos]] ||
+            1;
+      const helpers = adjacentTile(w, b.pos).filter((p) => onTile(w, p)?.side === a.side).length;
       const power = (80 + a.might + a.steel + a.skill) / (110 + b.might + b.steel + b.skill);
       return Math.max(
         1,
@@ -196,7 +246,7 @@ function fight(s, id, pos, mode) {
     s.seed = rng.seed;
   }
   if (!sideUnits(w, 0).length) return finishWar(s, 1);
-  if (!sideUnits(w, 1).length || onTile(w, fort)?.side === 0) return finishWar(s, 0);
+  if (!sideUnits(w, 1).length || onTile(w, castleOf(w))?.side === 0) return finishWar(s, 0);
   if (sideUnits(w, w.turn).every((o) => o.done)) endSide(s);
 }
 function endSide(s) {
@@ -217,20 +267,22 @@ function autoStep(s) {
   const w = s.battle,
     x = sideUnits(w, w.turn).find((x) => !x.done);
   // Shortest open path to a hostile unit or the castle.
-  const queue = [[x.pos, null]],
-    seen = new Set([x.pos]);
-  for (const [p, first] of queue) {
-    for (const q of adjacentTile(p)) {
-      if (seen.has(q)) continue;
-      seen.add(q);
-      const y = onTile(w, q),
-        step = first ?? q;
+  const reach = destinations(w, x),
+    queue = [x.pos],
+    parent = new Map([[x.pos, null]]);
+  for (const p of queue) {
+    for (const q of adjacentTile(w, p)) {
+      if (parent.has(q)) continue;
+      parent.set(q, p);
+      const y = onTile(w, q);
       if (y?.side === x.side) continue;
-      if (y || (!x.side && q === fort)) {
-        const style = first === null && y && x.iq >= 75 && x.count < y.count ? 'flame' : 'strike';
-        return fight(s, x.id, step, style);
-      }
-      if (x.pos !== fort) queue.push([q, step]);
+      if (y || (!x.side && q === castleOf(w))) {
+        if (y && p === x.pos)
+          return fight(s, x.id, q, x.iq >= 75 && x.count < y.count ? 'flame' : 'strike');
+        let dest = y ? p : q;
+        while (dest !== x.pos && !reach.has(dest)) dest = parent.get(dest);
+        if (dest !== x.pos) return fight(s, x.id, dest, 'strike');
+      } else if (x.pos !== castleOf(w)) queue.push(q);
     }
   }
   fight(s, x.id, x.pos, 'wait');

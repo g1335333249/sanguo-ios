@@ -42,7 +42,7 @@ jobs:
               ONLY_ACTIVE_ARCH=NO build
             app="$RUNNER_TEMP/derived/Build/Products/Release-$sdk/Hegemony.app"
             test -x "$app/Hegemony"
-            for asset in index.html orders.js council.js battle.js reserves.js; do
+            for asset in index.html orders.js council.js battle.js reserves.js battlefields.js diplomacy.js presentation.js field-view.js Art/courier-gallop.png Art/campaign-atlas.jpg Art/envoy.png Art/field-units.png Audio/campaign.m4a Audio/audience.m4a Audio/battle.m4a Audio/confirm.wav Audio/cursor.wav Audio/cancel.wav; do
               test -s "$app/Game/$asset"
             done
             test -s "$app/Game/Art/a0.jpg"

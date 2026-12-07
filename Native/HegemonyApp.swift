@@ -19,6 +19,8 @@ private struct BoardView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
         let controller = context.coordinator
         for name in ["strategy", "save"] {
             config.userContentController.addScriptMessageHandler(controller, contentWorld: .page, name: name)

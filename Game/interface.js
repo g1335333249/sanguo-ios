@@ -197,6 +197,7 @@ function render() {
     btn('logs', icon('journal-text') + tr('logs'), 'hud') +
     '<span class="divider"></span>' +
     languageButton() +
+    ibtn('sound', sound.muted() ? 'volume-mute' : 'volume-up', sound.muted() ? 'audioOff' : 'audioOn') +
     ibtn('menu', 'list', 'system');
   el('tools').innerHTML =
     ibtn('out', 'dash-lg', 'zoomOut', '') +
@@ -586,6 +587,7 @@ function replayBox(m) {
   );
 }
 function message(entry) {
+  if (entry.type === 'embassy') return courtStatus(entry);
   switch (entry.type) {
     case 'order':
     case 'battleResult':
@@ -787,9 +789,12 @@ function contents(m) {
   }
 }
 function renderDialog() {
+  clearTimeout(courtTimer);
+  sound.scene(game.battle ? 'battle' : game.court?.phase === 'audience' ? 'audience' : 'campaign');
   const cover = el('cover');
   cover.hidden = !modal;
   if (!modal) {
+    delete cover.dataset.type;
     cover.replaceChildren();
     return;
   }
@@ -802,6 +807,7 @@ function renderDialog() {
   for (const id of Object.keys(scroll)) if (el(id)) el(id).scrollTop = scroll[id];
   previewGain();
   previewOrder();
+  mountScene();
 }
 function openWork(id, key = 'land') {
   const u = id === undefined ? active().officers.find(Rules.available) : actorByID(active(), id);
@@ -833,8 +839,13 @@ async function handle(action) {
     v = Number(str),
     r = active(),
     m = modal;
+  if (['answer', 'nextVisit', 'fastCourt'].includes(key)) return stepCourt(key, str);
   if (councilAction(key, str, v, m, r)) return;
   switch (key) {
+    case 'sound':
+      sound.toggle();
+      render();
+      return;
     case 'lang':
       lang = lang === 'zh-Hans' ? 'zh-Hant' : 'zh-Hans';
       el('toast').hidden = true;
@@ -990,6 +1001,7 @@ async function handle(action) {
       return;
     }
     case 'advance': {
+      if (!game.pending) fastCourt = false;
       openModal('busy');
       const next = await nextMonth(game);
       commit(next, false);

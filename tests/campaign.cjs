@@ -1,7 +1,7 @@
 const vm = require('node:vm'),
   fs = require('node:fs');
 const ctx = vm.createContext({ assert: require('node:assert/strict'), window: {}, console });
-for (const f of ['data', 'reserves', 'rules', 'orders', 'battle', 'game']) {
+for (const f of ['data', 'reserves', 'rules', 'orders', 'battlefields', 'diplomacy', 'battle', 'game']) {
   vm.runInContext(fs.readFileSync(__dirname + '/../Game/' + f + '.js', 'utf8'), ctx, { filename: f });
 }
 vm.runInContext('(' + test.toString() + ')()', ctx).catch((e) => {
@@ -29,6 +29,61 @@ async function test() {
     }
     return ids.length;
   }
+  // The same visit must be resumable before and after a decision, without paying twice.
+  const audienceBase = initial(),
+    sender = area(audienceBase, 19),
+    recipient = area(audienceBase, 21);
+  const agent = sender.officers.find((o) => o.id !== audienceBase.factions[sender.faction].ruler);
+  audienceBase.court = {
+    kind: 'present',
+    sender: sender.faction,
+    recipient: recipient.faction,
+    from: 19,
+    to: 21,
+    envoy: agent.id,
+    gold: 60,
+    phase: 'ride',
+  };
+  arrive(audienceBase);
+  for (const reply of ['accept', 'detain', 'decline']) {
+    const saved = copy(audienceBase);
+    answerMission(saved, reply);
+    assert.equal(saved.court.phase, 'result');
+    assert.throws(() => answerMission(saved, reply));
+    assert.equal(area(saved, 21).state.gold - recipient.state.gold, reply === 'accept' ? 60 : 0);
+    assert.equal(area(saved, 19).state.gold - sender.state.gold, reply === 'accept' ? -60 : 0);
+    if (reply === 'detain') {
+      assert(!actorByID(area(saved, 19), agent.id));
+      assert.equal(area(saved, 21).captives[0].officer.id, agent.id);
+      releaseEnvoy(saved, 21, agent.id);
+      assert(actorByID(area(saved, 19), agent.id));
+    }
+  }
+  const legacy = {
+    from: 19,
+    to: 20,
+    turn: 0,
+    food: [20, 30],
+    day: 1,
+    terrain: Array(35).fill('field'),
+    units: [buildUnit(agent, 14, 0), buildUnit(agent, 20, 1)],
+  };
+  assert.equal(castleOf(legacy), 20);
+  assert(adjacentTile(legacy, 14).includes(15));
+  assert(!destinations(legacy, legacy.units[0]).has(16));
+  const field = deployment(19, 20);
+  assert.equal(field.castle, 73);
+  assert.equal(field.terrain.length, 156);
+  assert.equal(field.terrain.filter((t) => t === 'river').length, 16);
+  for (let province = 1; province <= 41; province++) {
+    for (const from of geo(province).slots.filter(Boolean)) {
+      const field = deployment(from, province);
+      assert(field.attack.length >= 5 && field.defend.length >= 5);
+      assert.equal(field.defend[0], field.castle);
+      assert(!field.attack.some((p) => field.defend.includes(p)));
+    }
+  }
+
   const old = copy(data.world[0]);
   Object.assign(old, { scene: 0, player: 2, month: 8, log: [{ no: 21 }] });
   area(old, 21).state.gold = 79;
@@ -77,6 +132,16 @@ async function test() {
   issue(s2, 21, 'supply', { id: 54, dest: to, food: 100, gold: 60 });
   assert.equal(a.state.food, 370);
   assert.equal(total, check(s2));
+  async function advance(s) {
+    let next = await nextMonth(s);
+    while (next.court) {
+      arrive(next);
+      if (next.court?.phase === 'audience') answerMission(next, 'decline');
+      delete next.court;
+      next = await nextMonth(next);
+    }
+    return next;
+  }
   let count = 0,
     defense = 0;
   const exercised = new Set();
@@ -115,7 +180,7 @@ async function test() {
       }
     }
     for (let i = 0; i < 18 && !outcome(base); i++) {
-      base = await nextMonth(base);
+      base = await advance(base);
       while (base.battle) {
         defense++;
         const saved = copy(base);
@@ -123,7 +188,7 @@ async function test() {
         automateWar(saved, true);
         assert.equal(JSON.stringify(base), JSON.stringify(saved));
         if (outcome(base)) break;
-        base = await nextMonth(base);
+        base = await advance(base);
       }
       assert.equal(length, check(base));
     }

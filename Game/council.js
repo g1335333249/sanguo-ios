@@ -134,7 +134,14 @@ function infoSheet(k, r) {
     '</tbody></table>';
   return dialog(
     tr(k) + '　' + place(r.no),
-    table,
+    table +
+      (k === 'list1'
+        ? (r.captives || [])
+            .map((c) =>
+              btn('releaseEnvoy:' + c.officer.id, tr('releaseEnvoy') + ' · ' + person(c.officer.id)),
+            )
+            .join('')
+        : ''),
     '<small>' +
       tr('adviser') +
       ' ' +
@@ -352,7 +359,8 @@ function allocationBox(m, r) {
   );
 }
 function resumeDialog() {
-  if (game.battle) openModal('battle');
+  if (game.court) openModal('court');
+  else if (game.battle) openModal('battle');
   else if (outcome(game)) openModal('ending');
   else if (game.pending) openModal('continued');
 }
@@ -363,50 +371,39 @@ function battleBox(m) {
   const x = idle.find((o) => o.id === m.id) || idle[0];
   m.id = x.id;
   m.mode = m.mode || 'strike';
-  const board = w.terrain
-    .map((t, p) => {
-      const u = onTile(w, p);
-      const team = u ? (u.side === side ? 'ours' : 'theirs') : '';
-      return btn(
-        'tile:' + p,
-        u
-          ? portrait({ id: u.id, might: u.might, intellect: u.iq }) +
-              '<b>' +
-              person(u.id) +
-              '</b><span>' +
-              u.count +
-              '</span>'
-          : icon(t === 'woods' ? 'tree-fill' : t === 'fort' ? 'bank' : 'dot'),
-        'hex ' +
-          t +
-          ' ' +
-          team +
-          (u === x ? ' active' : '') +
-          (u?.done ? ' spent' : '') +
-          (legalTile(w, x, p, m.mode) ? ' legal' : '') +
-          (floor(p / 7) % 2 ? ' offset' : ''),
-      );
-    })
-    .join('');
+  const board = fieldMarkup(w, x, m.mode);
   const body =
-    '<div class="battleLayout"><div class="hexes">' +
+    '<div class="warLayout">' +
     board +
-    '</div><div class="scroll"><b>' +
+    '<aside class="warRail"><div class="warGeneral">' +
+    portrait({ id: x.id, might: x.might, intellect: x.iq }) +
+    '<div><b>' +
     person(x.id) +
-    '　' +
+    '</b><small>' +
     tr('troops') +
     ' ' +
     x.count +
-    '</b><p>' +
+    ' · ' +
+    tr('ground_' + w.terrain[x.pos]) +
+    '</small></div></div>' +
+    '<small>' +
     tr('provisions', { a: w.food[side], b: w.food[1 - side] }) +
-    '</p><div class="options">' +
+    '</small><div class="warOrders">' +
     ['strike', 'charge', 'flame']
       .map((a) => btn('style:' + a, tr(a), 'minor ' + (m.mode === a ? 'selected' : '')))
       .join('') +
     btn('wait', tr('wait')) +
-    '</div><p><small>' +
-    tr('tileNote') +
-    '</small></p></div></div>';
+    '</div><div class="warZoom">' +
+    btn('fieldZoom:1', tr('wholeField'), 'minor ' + (fieldCamera.zoom === 1 ? 'selected' : '')) +
+    btn(
+      'fieldZoom:1.6',
+      icon('zoom-in') + tr('nearField'),
+      'minor ' + (fieldCamera.zoom > 1 ? 'selected' : ''),
+    ) +
+    '</div>' +
+    '<small>' +
+    tr('fieldHelp') +
+    '</small></aside></div>';
   const last = w.last
     ? person(w.last.id) +
       ' −' +
@@ -427,6 +424,7 @@ function battleBox(m) {
       btn('retreat', tr('retreat')) +
       btn('automatic', tr('automatic')) +
       btn('endSide', tr('endSide'), 'primary'),
+    'warDialog',
   );
 }
 function councilBox(m, r) {
@@ -467,6 +465,8 @@ function councilBox(m, r) {
         '',
       );
     }
+    case 'court':
+      return courtBox();
     case 'battle':
       return battleBox(m);
     case 'automatic':
@@ -476,7 +476,7 @@ function councilBox(m, r) {
     case 'continued':
     case 'ending': {
       const title =
-        m.type === 'ending' ? outcome(game) : game.log[0].type === 'order' ? game.log[0].k : 'war';
+        m.type === 'ending' ? outcome(game) : game.log[0]?.type === 'order' ? game.log[0].k : 'war';
       const next =
         m.type === 'ending'
           ? btn('load', tr('load'), 'minor', !loadGame('manual')) + btn('new', tr('new'), 'primary')
@@ -484,7 +484,12 @@ function councilBox(m, r) {
             ? btn('advance', tr('continueMonth'), 'primary')
             : (game.log[0].k === 'seek' && game.log[0].ok ? btn('order:enlist', tr('enlist')) : '') +
               btn('close', tr('done'), 'primary');
-      return dialog(tr(title), '<p>' + message(game.log[0]) + '</p>', next, 'narrow');
+      return dialog(
+        tr(title),
+        '<p>' + (game.log[0] ? message(game.log[0]) : date(game)) + '</p>',
+        next,
+        'narrow',
+      );
     }
   }
 }
@@ -497,7 +502,7 @@ function executeOrder(m, r) {
 function councilAction(key, str, v, m, r) {
   switch (key) {
     case 'close':
-      if (game.battle || game.pending || outcome(game)) {
+      if (game.battle || game.court || game.pending || outcome(game)) {
         resumeDialog();
         return true;
       }
@@ -547,6 +552,18 @@ function councilAction(key, str, v, m, r) {
       m.type = 'order';
       renderDialog();
       break;
+    case 'fieldZoom':
+      fieldCamera.zoom = v;
+      mountField();
+      renderDialog();
+      break;
+    case 'releaseEnvoy': {
+      const next = copy(game);
+      releaseEnvoy(next, r.no, v);
+      commit(next, false);
+      openModal('infoSheet', { k: 'list1' });
+      break;
+    }
     case 'style':
       m.mode = str;
       renderDialog();
