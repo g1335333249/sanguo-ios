@@ -142,7 +142,8 @@ function courtBox() {
     : '';
   const actions = hearing
     ? ['accept', 'detain', 'decline']
-        .map((k) => btn('answer:' + k, tr('reply_' + k), k === 'accept' ? 'primary' : 'minor'))
+        .map((k) => btn('answer:' + k, tr('reply_' + k), k === 'accept' ? 'primary' : 'minor',
+          k === 'detain' && game.humans && v.envoy === game.factions[v.sender].ruler))
         .join('')
     : btn('fastCourt', tr('skipVisits'), 'minor') +
       btn('nextVisit', tr(result ? 'done' : 'nextVisit'), 'primary');

@@ -665,6 +665,7 @@ window.locales['zh-Hans'] = {
   "rulerTurn": "{sender}正在{land}处理军政。",
   "riderVisit": "{sender}遣{envoy}前往{land}，向{receiver}提出{kind}。",
   "proposal_ally": "奉{sender}之命，愿与贵国缔结盟约。请君主裁定。",
+  "proposal_surrender": "{sender}派我前来劝降。若您同意，贵国全部城池和武将将归于对方。",
   "proposal_wed": "{sender}愿与贵国联姻，两家共守盟约。请君主裁定。",
   "proposal_present": "{sender}遣我奉上黄金 {gold}，以修两国之好。",
   "reportVisit": "{sender}遣{envoy}拜会{receiver}，所议为{kind}。{receiver}选择了{reply}。",

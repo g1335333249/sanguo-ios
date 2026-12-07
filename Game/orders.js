@@ -262,6 +262,14 @@ function redistribute(r, allocation, added) {
     if (!next) u.training = 100;
   });
 }
+function changeAllegiance(land, faction) {
+  land.faction = faction;
+  land.planned = 0;
+  for (const officer of land.officers) {
+    officer.flags |= 1;
+    officer.loyalty = 65;
+  }
+}
 function issue(s, no, k, m, owner = s.player) {
   const r = area(s, no),
     spec = validateOrder(s, r, k, m, owner),
@@ -303,14 +311,6 @@ function issue(s, no, k, m, owner = s.player) {
   const spy = (agent) => {
     agent.flags |= 2;
     agent.contact = f.id;
-  };
-  const defect = (land) => {
-    land.faction = f.id;
-    land.planned = 0;
-    for (const o of land.officers) {
-      o.flags |= 1;
-      o.loyalty = 65;
-    }
   };
   const success = (p) => (report.ok = chance(p));
   switch (k) {
@@ -465,7 +465,7 @@ function issue(s, no, k, m, owner = s.player) {
     case 'surrender': {
       const power = (h) => h.order.reduce((a, i) => a + army(area(s, i)) + 50, 0);
       if (success(power(f) > 2 * power(g) ? (u.charm + f.credit - g.relations[f.id]) / 3 : 0))
-        for (const i of g.order) defect(area(s, i));
+        for (const i of g.order) changeAllegiance(area(s, i), f.id);
       else hostility(f, g, 8);
       break;
     }
@@ -494,7 +494,7 @@ function issue(s, no, k, m, owner = s.player) {
             v.intellect * 0.25,
         )
       ) {
-        if (k === 'rebel') defect(b);
+        if (k === 'rebel') changeAllegiance(b, f.id);
         if (k === 'turncoat') spy(v);
         if (k === 'forge') {
           const loss = Math.min(v.loyalty, 10 + rng.draw(21));

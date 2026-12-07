@@ -65,7 +65,10 @@ function answerMission(s, reply) {
     host = area(s, visit.to),
     envoy = actorByID(home, visit.envoy);
   if (reply === 'accept') {
-    if (visit.kind === 'present') {
+    if (visit.kind === 'surrender') {
+      for (const no of recipient.order) changeAllegiance(area(s,no), sender.id);
+      reconcile(s);
+    } else if (visit.kind === 'present') {
       const value = Math.min(visit.gold, home.state.gold, 30000 - host.state.gold);
       home.state.gold -= value;
       host.state.gold += value;
@@ -81,6 +84,7 @@ function answerMission(s, reply) {
       hostility(sender, recipient, -25);
     }
   } else if (reply === 'detain') {
+    if (s.humans && visit.envoy === sender.ruler) throw Error('ruler');
     endPact(sender, recipient);
     hostility(sender, recipient, 35);
     recipient.credit = bounded(recipient.credit - 8);

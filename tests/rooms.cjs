@@ -102,6 +102,18 @@ const key = () => randomBytes(32).toString('hex');
     assert.equal(after.rev, r.rev);
     assert.equal(after.game.month, r.game.month);
     assert.equal(after.me, 1);
+    let demand = engine.start(0, [4, 2, 1], 22);
+    demand = await engine.command(demand, 4, {
+      type: 'order',
+      no: 19,
+      k: 'surrender',
+      options: { id: 4, other: 2 },
+    });
+    assert.equal(engine.actor(demand), 2);
+    await assert.rejects(engine.command(structuredClone(demand), 2, { type: 'answer', reply: 'detain' }));
+    demand = await engine.command(demand, 2, { type: 'answer', reply: 'accept' });
+    assert.equal(demand.factions[2].order.length, 0);
+    assert.equal(demand.regions[20].faction, 4);
     const s = engine.start(0, [4, 2, 1], 123);
     let w = await engine.command(s, 4, {
       type: 'invade',

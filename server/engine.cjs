@@ -105,7 +105,7 @@ async function command(g, seat, c) {
         const m = Object.fromEntries(
           keys.filter((k) => Object.hasOwn(input, k)).map((k) => [k, input[k]]),
         );
-        if (['ally', 'wed', 'present'].includes(c.k) && g.humans.includes(m.other)) {
+        if (['ally', 'wed', 'present', 'surrender'].includes(c.k) && g.humans.includes(m.other)) {
           rules.validateOrder(g, r, c.k, m, seat);
           r.officers.find((u) => u.id === m.id).flags |= 1;
           g.court = {
