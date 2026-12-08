@@ -1,0 +1,6 @@
+**
+!Game/
+!Game/*.js
+!server/
+!server/*.cjs
+!server/Dockerfile

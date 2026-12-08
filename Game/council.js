@@ -375,7 +375,7 @@ function battleBox(m) {
     const current = sideUnits(w,w.turn).find(u=>!u.done);
     m.id = current.id;
     return dialog(place(w.to)+' · '+tr('day',{n:w.day}), fieldMarkup(w,current,'watch'),
-      tr('waitRuler',{name:person(game.factions[net.room.actor].ruler)}), 'warDialog');
+      safeText(tr('waitRuler',{name:actorLabel(net.room)})), 'warDialog');
   }
   const idle = sideUnits(w, side).filter((o) => !o.done);
   const x = idle.find((o) => o.id === m.id) || idle[0];

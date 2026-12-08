@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path');
-const { randomBytes } = require('node:crypto');
+const { DatabaseSync } = require('node:sqlite');
+const { randomBytes, createHash } = require('node:crypto');
 const { openServer } = require('../server/server.cjs');
 const engine = require('../server/engine.cjs');
 const key = () => randomBytes(32).toString('hex');
@@ -30,21 +31,63 @@ const key = () => randomBytes(32).toString('hex');
     guest = key(),
     third = key();
   try {
+    // An installed client can manage a legacy room with its existing token after an upgrade.
     await listen();
+    await close();
+    const legacyToken = key(),
+      legacyKey = createHash('sha256').update(legacyToken).digest('hex');
+    const fixture = new DatabaseSync(path.join(dir, 'rooms.sqlite'));
+    fixture
+      .prepare('INSERT INTO rooms VALUES(?,?,?)')
+      .run(
+        'A123CDEF',
+        7,
+        JSON.stringify({ code: 'A123CDEF', rev: 7, scene: 0, seats: [{ key: legacyKey, faction: 2 }] }),
+      );
+    fixture.prepare('INSERT INTO tickets VALUES(?,?)').run(legacyKey, 'A123CDEF');
+    fixture.close();
+    await listen();
+    const migrated = await api('/A123CDEF', legacyToken);
+    assert.match(migrated.code, /^\d{6}$/);
+    assert.equal(migrated.names[0], '神秘玩家');
+    assert(migrated.host);
+    assert.equal((await api('/' + migrated.code, legacyToken)).rev, 8);
+    await api('/A123CDEF/dismiss', legacyToken, {});
+    await api('/' + migrated.code, legacyToken, undefined, 404);
     let r = await api('', host, { scene: 0, faction: 2 }),
       route = '/' + r.code;
+    assert.match(r.code, /^\d{6}$/);
     assert.equal((await api('', host, { scene: 0, faction: 2 })).code, r.code);
     await api(route + '/join', guest, { faction: 2 }, 409);
     await api(route + '/start', host, { rev: r.rev, id: key() }, 409);
     await api(route + '/join', guest, { faction: 4 });
     r = await api(route + '/join', third, { faction: 1 });
     assert.equal(r.seats.length, 3);
+    await api(route + '/dismiss', guest, {}, 403);
+    await api(route + '/profile', guest, { name: 'a'.repeat(21) }, 400);
+    r = await api(route + '/profile', guest, { name: '  江东来客  ' });
+    assert.equal(r.names[1], '江东来客');
     await api(route + '/start', third, { rev: r.rev, id: key() }, 409);
     r = await api(route + '/start', host, { rev: r.rev, id: key() });
     assert.equal((await api(route)).game, undefined);
     assert.equal(r.game.seed, undefined);
     assert(r.game.regions.every((b) => !b.hidden.length));
     await api(route + '?since=' + r.rev, host, undefined, 204);
+    const nudge = { target: 2, turn: r.turn, id: key() };
+    await api(route + '/nudge', host, nudge, 409);
+    await api(route + '/nudge', guest, { ...nudge, target: 4 }, 409);
+    await api(route + '/nudge', guest, nudge);
+    await api(route + '/nudge', guest, nudge);
+    await api(route + '/nudge', guest, { ...nudge, id: key() }, 429);
+    await api(route + '/nudge', third, { ...nudge, id: key() });
+    const notice = await api(route + '?since=' + r.rev + '&after=0', host);
+    assert.equal(notice.signals, true);
+    assert.deepEqual(
+      notice.reminders.map((n) => n.name),
+      ['江东来客', '神秘玩家'],
+    );
+    await api(route + '?since=' + r.rev + '&after=' + notice.reminders.at(-1).seq, host, undefined, 204);
+    await api(route + '?since=' + r.rev, guest, undefined, 204);
     const send = (token, command, status = 200, rev = r.rev) =>
       api(route + '/command', token, { rev, id: key(), command }, status);
     await send(guest, { type: 'advance' }, 403);
@@ -60,6 +103,7 @@ const key = () => randomBytes(32).toString('hex');
     });
     assert.equal(r.actor, 4);
     assert.equal(r.game.court.phase, 'audience');
+    await api(route + '/nudge', third, nudge, 409);
     const actorState = await api(route, guest);
     assert.equal(actorState.game.player, 4);
     const gold = r.game.regions[20].state.gold;
@@ -102,6 +146,14 @@ const key = () => randomBytes(32).toString('hex');
     assert.equal(after.rev, r.rev);
     assert.equal(after.game.month, r.game.month);
     assert.equal(after.me, 1);
+    await api(route + '/dismiss', third, {}, 403);
+    await api(route + '/dismiss', host, {});
+    await api(route, host, undefined, 404);
+    await api(route, guest, undefined, 404);
+    const clean = new DatabaseSync(path.join(dir, 'rooms.sqlite'));
+    for (const table of ['tickets', 'rooms', 'room_aliases', 'reminders'])
+      assert.equal(clean.prepare('SELECT COUNT(*) AS n FROM ' + table).get().n, 0);
+    clean.close();
     let demand = engine.start(0, [4, 2, 1], 22);
     demand = await engine.command(demand, 4, {
       type: 'order',

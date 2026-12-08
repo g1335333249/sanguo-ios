@@ -9,7 +9,7 @@ import java.net.URI
 import java.net.URL
 
 internal object RoomTransport {
-    private val endpoint = Regex("(.*/)?v1/rooms(/[0-9A-F]{8}(/(join|start|command|leave))?)?")
+    private val endpoint = Regex("(.*/)?v1/rooms(/([0-9]{6}|[0-9A-F]{8})(/(join|start|command|leave|profile|nudge|dismiss))?)?")
 
     fun request(message: JSONObject): JSONObject {
         val uri = URI(message.getString("url"))

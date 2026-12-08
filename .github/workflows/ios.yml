@@ -22,6 +22,28 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
+  room-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Deploy with Docker and verify persistent room data
+        run: |
+          set -euo pipefail
+          docker compose -f server/compose.yaml --profile https config --quiet
+          sh server/deploy.sh
+          curl -fsS http://127.0.0.1:8787/health | jq -e '.ok'
+          token=$(openssl rand -hex 32)
+          endpoint=http://127.0.0.1:8787/v1/rooms
+          code=$(curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"scene":0,"faction":2}' "$endpoint" | jq -er .code)
+          [[ "$code" =~ ^[0-9]{6}$ ]]
+          docker compose -f server/compose.yaml up -d --force-recreate --wait rooms
+          curl -fsS -H "Authorization: Bearer $token" "$endpoint/$code" | jq -e --arg code "$code" '.code == $code and .host and .names[0] == "神秘玩家"'
+      - if: always()
+        run: docker compose -f server/compose.yaml down -v
+
   android:
     needs: release
     runs-on: ubuntu-latest

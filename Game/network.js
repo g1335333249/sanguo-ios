@@ -19,6 +19,7 @@ function netInit() {
   } catch {}
   if (!Array.isArray(net.sessions)) net.sessions = [];
   net.address = read('server') || '';
+  net.nickname = read('nickname') || '神秘玩家';
   document.documentElement.style.setProperty('--opening-map', 'url("' + art('a0.jpg') + '")');
   document.documentElement.style.setProperty(
     '--opening-rider',
@@ -37,6 +38,35 @@ const safeText = (value) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 const netBtn = (key, label, off = false) => btn('net-' + key, tr(label), 'minor', off);
+function seatLabel(r, index) {
+  return tr('numberedSeat', {
+    n: index + 1,
+    ruler: person(data.world[r.scene].factions[r.seats[index]].ruler),
+  });
+}
+function actorLabel(r) {
+  const i = r.seats.indexOf(r.actor);
+  return seatLabel(r, i) + ' · ' + (r.names?.[i] || '神秘玩家');
+}
+function rosterRows(r) {
+  return (
+    '<ol class="roomRoster">' +
+    r.seats
+      .map(
+        (id, i) =>
+          '<li><strong>' +
+          safeText(seatLabel(r, i)) +
+          '</strong><span>' +
+          safeText(r.names?.[i] || '神秘玩家') +
+          '</span>' +
+          (i === 0 ? '<b>' + tr('hostSeat') + '</b>' : '') +
+          (id === r.me ? '<small>' + tr('mySeat') + '</small>' : '') +
+          '</li>',
+      )
+      .join('') +
+    '</ol>'
+  );
+}
 function setGateHTML(body) {
   el('gate').innerHTML = '<section class="gatePanel">' + body + '</section>';
 }
@@ -74,10 +104,15 @@ function showGate(screen) {
       '<input id="netAddress" type="url" placeholder="https://example.com" autocapitalize="none" value="' +
       safeText(net.address) +
       '"></label>' +
-      netBtn('saveAddress', 'saveAddress') +
+      '<label>' +
+      tr('playerName') +
+      '<input id="netNickname" maxlength="40" autocomplete="nickname" value="' +
+      safeText(net.nickname) +
+      '"></label>' +
+      netBtn('saveAddress', 'saveProfile') +
       '<label>' +
       tr('roomCode') +
-      '<input id="netCode" maxlength="8" autocapitalize="characters" value="' +
+      '<input id="netCode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" value="' +
       safeText(net.code || '') +
       '"></label>' +
       '<div class="netRow">' +
@@ -85,12 +120,20 @@ function showGate(screen) {
       netBtn('createForm', 'createRoom') +
       '</div>' +
       net.sessions
-        .map((s, i) =>
-          btn(
-            'net-resume:' + i,
-            tr('resumeRoom') + ' · ' + safeText(s.code || tr('pendingRoom')) + ' · ' + safeText(s.url),
-            'minor',
-          ),
+        .map(
+          (s, i) =>
+            '<div class="historyRoom">' +
+            btn(
+              'net-resume:' + i,
+              tr('resumeRoom') +
+                ' · ' +
+                safeText(s.code?.length === 8 ? tr('legacyRoom') : s.code || tr('pendingRoom')) +
+                ' · ' +
+                safeText(s.url),
+              'minor',
+            ) +
+            (s.code ? btn('net-manage:' + i, tr('manageRoom'), 'minor') : '') +
+            '</div>',
         )
         .join('');
   } else if (screen === 'choose') {
@@ -126,24 +169,34 @@ function showGate(screen) {
       safeText(r.code) +
       '</strong></p><p>' +
       strings().scenes[r.scene] +
-      '</p><ul>' +
-      r.seats
-        .map(
-          (id, i) =>
-            '<li>' +
-            person(data.world[r.scene].factions[id].ruler) +
-            (id === r.me ? ' · ' + tr('mySeat') : '') +
-            (i === 0 ? ' · ' + tr('hostSeat') : '') +
-            '</li>',
-        )
-        .join('') +
-      '</ul>' +
+      '</p>' +
+      rosterRows(r) +
       (r.host ? netBtn('start', 'startRoom', r.seats.length < 2) : '<p>' + tr('waitHost') + '</p>') +
-      netBtn('leave', 'leaveLobby');
+      netBtn('leave', 'leaveLobby') +
+      (r.host ? netBtn('manageCurrent', 'manageRoom') : '');
+  } else if (screen === 'manage' || screen === 'dismissConfirm') {
+    const { room: r } = net.management;
+    body =
+      '<p>' +
+      tr('roomCode') +
+      ' <strong class="lobbyCode">' +
+      safeText(r.code) +
+      '</strong></p>' +
+      (screen === 'dismissConfirm'
+        ? '<p>' + tr('dismissWarning') + '</p>' + netBtn('dismiss', 'confirmDismiss')
+        : rosterRows(r) +
+          btn('net-resume:' + net.sessions.indexOf(net.management.session), tr('resumeRoom'), 'minor') +
+          (r.host ? netBtn('confirmDismiss', 'dismissRoom') : ''));
   }
   setGateHTML(
     '<header><h2>' +
-      tr(screen === 'lobby' ? 'roomLobby' : 'onlineMode') +
+      tr(
+        screen === 'lobby'
+          ? 'roomLobby'
+          : screen === 'manage' || screen === 'dismissConfirm'
+            ? 'manageRoom'
+            : 'onlineMode',
+      ) +
       '</h2>' +
       languageButton() +
       netBtn('back', 'exit') +
@@ -152,6 +205,24 @@ function showGate(screen) {
       notice +
       '</div>',
   );
+}
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'netCode')
+    e.target.value = e.target.value
+      .normalize('NFKC')
+      .replace(/[^0-9]/g, '')
+      .slice(0, 6);
+});
+async function saveNickname() {
+  const input = el('netNickname');
+  if (!input) return;
+  const name = input.value.trim() || '神秘玩家';
+  if ([...name].length > 20 || /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(name))
+    throw Error('badNickname');
+  if (name !== read('nickname')) {
+    if (!(await write('nickname', name))) throw Error('storageError');
+  }
+  net.nickname = input.value = name;
 }
 document.addEventListener('change', (e) => {
   if (e.target.id === 'netScene') {
@@ -235,6 +306,8 @@ async function request(url, route, token, body) {
   if (
     !result ||
     (!result.left &&
+      !result.nudged &&
+      !result.signals &&
       (!Number.isInteger(result.rev) || !Array.isArray(result.seats) || !data.world[result.scene]))
   )
     throw Error('connectFailed');
@@ -244,6 +317,8 @@ async function saveSessions() {
   if (!(await write('rooms', JSON.stringify(net.sessions)))) throw Error('storageError');
 }
 function detach() {
+  net.after = 0;
+  el('netReminder').hidden = true;
   document.body.classList.remove('roomGame');
   net.epoch++;
   net.room = null;
@@ -265,22 +340,45 @@ function renderNetBar() {
       ? tr('roomOver')
       : r.actor === r.me
         ? tr('yourTurn')
-        : tr('waitRuler', { name: person(game.factions[r.actor].ruler) });
+        : tr('waitRuler', { name: actorLabel(r) });
   document.body.classList.add('roomGame');
   el('netBar').innerHTML =
     '<span>' +
     safeText(r.code) +
     ' · ' +
-    (net.failed ? tr('reconnecting') : next) +
+    safeText(net.failed ? tr('reconnecting') : next) +
     '</span>' +
-    netBtn('title', 'modeMenu');
+    '<nav>' +
+    (r.actor != null && r.me !== r.actor ? netBtn('nudge', 'nudge') : '') +
+    netBtn('manageCurrent', 'manageRoom') +
+    netBtn('title', 'modeMenu') +
+    '</nav>';
+}
+function showReminders(r) {
+  const fresh = (r.reminders || []).filter((x) => x.seq > (net.after || 0));
+  if (!fresh.length) return;
+  net.after = fresh[fresh.length - 1].seq;
+  el('netReminder').hidden = false;
+  el('netReminder').innerHTML =
+    '<span>' +
+    safeText(tr('nudgedYou', { name: fresh.map((x) => x.name).join('、') })) +
+    '</span>' +
+    netBtn('hideReminder', 'close');
 }
 function applyRoom(r) {
   if (!r || (net.room && r.rev < net.room.rev)) return;
+  const old = net.room;
+  if (old?.turn !== r.turn || old?.actor !== r.actor) el('netReminder').hidden = true;
+  if (old?.game && old.playRev === r.playRev && r.game && old.rev <= r.rev && r.playRev != null) {
+    net.room = r;
+    net.failed = false;
+    renderNetBar();
+    showReminders(r);
+    return;
+  }
   clearTimeout(travelTimer);
   el('netTravel').replaceChildren();
   sound.endRide();
-  const old = net.room;
   net.room = r;
   net.failed = false;
   net.notice = '';
@@ -299,6 +397,7 @@ function applyRoom(r) {
   resumeDialog();
   renderNetBar();
   if (old?.game && r.game.visits?.length) showVisits(r.game.visits);
+  showReminders(r);
 }
 let travelTimer;
 function showVisits(visits) {
@@ -340,16 +439,28 @@ async function pollRoom() {
     epoch = net.epoch;
   net.polling = true;
   try {
-    const r = await request(session.url, '/' + session.code + '?since=' + net.room.rev, session.token);
+    const r = await request(
+      session.url,
+      '/' + session.code + '?since=' + net.room.rev + '&after=' + (net.after || 0),
+      session.token,
+    );
     if (epoch !== net.epoch || locked || net.busy) return;
-    if (r && r.rev > net.room.rev) applyRoom(r);
+    if (r?.signals) {
+      net.failed = false;
+      renderNetBar();
+      showReminders(r);
+    } else if (r && r.rev > net.room.rev) applyRoom(r);
     else if (net.failed) {
       net.failed = false;
       net.notice = '';
       renderNetBar();
       if (net.screen === 'lobby') showGate('lobby');
     }
-  } catch {
+  } catch (e) {
+    if (epoch === net.epoch && ['seatMissing', 'roomMissing'].includes(e.message)) {
+      await forgetRoom(session, 'roomRemoved');
+      return;
+    }
     if (epoch === net.epoch && !net.failed) {
       net.failed = true;
       notifyNet('reconnecting');
@@ -359,18 +470,46 @@ async function pollRoom() {
     net.polling = false;
   }
 }
+async function forgetRoom(session, message) {
+  net.sessions = net.sessions.filter((s) => s !== session);
+  await saveSessions();
+  detach();
+  net.management = null;
+  showGate('network');
+  notifyNet(message);
+}
+async function withSeat(session, operation) {
+  try {
+    return await operation();
+  } catch (e) {
+    if (!['roomMissing', 'seatMissing'].includes(e.message)) throw e;
+    await forgetRoom(session, 'roomRemoved');
+    return null;
+  }
+}
 async function enter(session) {
   const suffix = session.code ? '/' + session.code : session.join ? '/' + session.join + '/join' : '';
-  const r = await request(
-    session.url,
-    suffix,
-    session.token,
-    session.code ? undefined : { scene: session.scene, faction: session.faction },
+  let r = await withSeat(session, () =>
+    request(
+      session.url,
+      suffix,
+      session.token,
+      session.code ? undefined : { scene: session.scene, faction: session.faction, name: net.nickname },
+    ),
   );
+  if (!r) return;
+  if (!Array.isArray(r.names)) throw Error('upgradeRoomServer');
+  if (r.names[r.seats.indexOf(r.me)] !== net.nickname) {
+    r = await withSeat(session, () =>
+      request(session.url, '/' + r.code + '/profile', session.token, { name: net.nickname }),
+    );
+    if (!r) return;
+  }
   session.code = r.code;
   await saveSessions();
   net.epoch++;
   net.room = null;
+  net.after = 0;
   net.session = session;
   applyRoom(r);
 }
@@ -392,6 +531,46 @@ async function sendRoom(action, command) {
 async function networkAction(key, arg) {
   net.notice = '';
   switch (key) {
+    case 'hideReminder':
+      el('netReminder').hidden = true;
+      return;
+    case 'manage':
+    case 'manageCurrent': {
+      const session = key === 'manage' ? net.sessions[Number(arg)] : net.session;
+      const room = await withSeat(session, () => request(session.url, '/' + session.code, session.token));
+      if (!room) return;
+      if (!room.names) throw Error('upgradeRoomServer');
+      session.code = room.code;
+      await saveSessions();
+      detach();
+      net.management = { session, room };
+      showGate('manage');
+      return;
+    }
+    case 'confirmDismiss':
+      if (net.screen === 'manage' && net.management.room.host) showGate('dismissConfirm');
+      return;
+    case 'dismiss': {
+      if (net.screen !== 'dismissConfirm' || !net.management.room.host) return;
+      const { session } = net.management;
+      const reply = await withSeat(session, () =>
+        request(session.url, '/' + session.code + '/dismiss', session.token, {}),
+      );
+      if (reply?.left) await forgetRoom(session, 'roomDismissed');
+      return;
+    }
+    case 'nudge': {
+      const r = net.room,
+        s = net.session;
+      if (r.actor == null || r.actor === r.me) return;
+      await request(s.url, '/' + s.code + '/nudge', s.token, {
+        target: r.actor,
+        turn: r.turn,
+        id: randomKey(12),
+      });
+      notifyNet('nudgeSent');
+      return;
+    }
     case 'title':
       detach();
       showGate('title');
@@ -406,6 +585,10 @@ async function networkAction(key, arg) {
       showGate('network');
       return;
     case 'back':
+      if (net.screen === 'dismissConfirm') {
+        showGate('manage');
+        return;
+      }
       if (net.screen === 'network') {
         showGate('title');
         return;
@@ -415,13 +598,15 @@ async function networkAction(key, arg) {
       showGate('network');
       return;
     case 'saveAddress':
+      await saveNickname();
       await address();
-      notifyNet('addressSaved');
+      notifyNet('profileSaved');
       return;
     case 'lookup': {
+      await saveNickname();
       await address();
       net.code = el('netCode').value.trim().toUpperCase();
-      if (!/^[0-9A-F]{8}$/.test(net.code)) throw Error('badRoomCode');
+      if (!/^\d{6}$/.test(net.code)) throw Error('badRoomCode');
       const saved = net.sessions.find((s) => s.url === net.address && s.code === net.code);
       if (saved) return enter(saved);
       net.preview = await request(net.address, '/' + net.code);
@@ -430,6 +615,7 @@ async function networkAction(key, arg) {
       return;
     }
     case 'createForm':
+      await saveNickname();
       await address();
       net.preview = null;
       showGate('choose');
@@ -453,6 +639,7 @@ async function networkAction(key, arg) {
       return;
     }
     case 'resume':
+      await saveNickname();
       await enter(net.sessions[Number(arg)]);
       return;
     case 'start':
@@ -500,6 +687,7 @@ function onlineCommand(key, str, m, r) {
 async function interceptNet(key, str) {
   if (key === 'lang' && net.screen) {
     if (net.screen === 'network') {
+      net.nickname = el('netNickname').value;
       net.address = el('netAddress').value;
       net.code = el('netCode').value;
     }

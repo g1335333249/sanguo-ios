@@ -1,28 +1,58 @@
-# 好友房间服务
+# 部署好友房间服务
 
-在仓库根目录使用 Node.js 24 运行以下命令。服务使用 Node 自带的 SQLite，首次运行会创建数据库。一个实例可以同时管理多个房间。
+下载并解压对应客户端版本的 `Hegemony-0.7.0-room-server.zip`，或者检出仓库。以下命令均从包含 `Game/` 和 `server/` 的目录执行，需要已启动的 Docker 和支持 `up --wait` 的 Compose v2。
+
+## 同一局域网
+
+```sh
+sh server/deploy.sh
+curl --fail http://127.0.0.1:8787/health
+```
+
+直接使用 Docker Compose 的等价命令为：
+
+```sh
+docker compose -f server/compose.yaml up -d --build --wait rooms
+```
+
+在 iPhone 或 Android 的联机设置填写 `http://服务器局域网IP:8787`。宿主机要允许来自局域网的 TCP 8787。修改宿主机端口可运行 `PORT=8877 sh server/deploy.sh` 并在手机上填写相同端口。
+
+## 跨网络使用 HTTPS
+
+将域名解析到服务器，开放 TCP 80 和 443，用实际域名替换示例：
+
+```sh
+ROOM_DOMAIN=game.example.com sh server/deploy.sh
+curl --fail https://game.example.com/health
+```
+
+脚本同时启动 Caddy，为域名申请 HTTPS 证书。客户端填写 `https://game.example.com`。此模式下 8787 默认只绑定回环地址。如果已有 HTTPS 反向代理，可执行 `BIND_ADDR=127.0.0.1 sh server/deploy.sh`，让现有代理转发到 `http://127.0.0.1:8787`。
+
+## 更新和运维
+
+从新版解压目录用相同环境变量再次运行脚本即可更新。固定 Docker 卷 `sanguo-rooms` 保存房间、房主及席位凭证和棋局。如果之前用旧文档的 `docker run --name sanguo-rooms` 部署，请先运行 `docker stop sanguo-rooms` 释放端口，再执行部署脚本。新容器会挂载同名数据卷。若旧服务直接用 Node 运行，请先停止旧服务，并把旧 `var/` 目录中的完整 SQLite 数据备份、迁入该卷，确认容器的 `node` 用户可读写后再启动。
+
+```sh
+docker compose -f server/compose.yaml ps
+docker compose -f server/compose.yaml logs --tail 100 rooms
+docker compose -f server/compose.yaml --profile https down
+```
+
+上述停止命令保留数据卷。升级前可使用 SQLite 在线备份，或停服备份整个卷。旧八位房间码在首次启动新版服务时迁移为六位数字，历史入口可用原设备凭证找回对应房间。请一并更新手机端。
+
+## 房间与回合
+
+玩家昵称默认是“神秘玩家”。在联机设置中修改后，创建、加入或返回房间时采用该昵称。房主创建房间并分享六位数字（保留开头的零）。每位玩家独占一个势力，至少两人入座后开局。存档与席位保存在服务端，暂离后从本机历史记录返回。
+
+每月按入座顺序行动，所有真人结束后推进电脑势力。战斗按攻守交接，外交由接收方答复，随后恢复原来的行动顺序。等待玩家可催促当前操作人，对方会看到发起者的昵称。同一人在同一轮催促之间至少间隔 15 秒。
+
+房主可在历史房间、候场大厅或对局顶部进入「房间管理」，确认解散后删除该房间及存档。其他玩家下次同步或返回时会清除本机对应记录。
+
+## 直接运行与测试
 
 ```sh
 node server/server.cjs
-```
-
-默认监听所有网卡的 8787 端口。两台或更多 iPhone 连同一 Wi-Fi，进入“联机模式”，分别填写运行服务的电脑地址，例如 `http://电脑名.local:8787`。允许 iOS 的本地网络访问。房主选择剧本和君主创建房间，将八位房间码发给好友。好友输入同一服务端地址和房间码，选一个空闲势力加入。至少两人就位后由房主开局，上限是所选剧本的势力数。
-
-跨网络游玩可将服务部署在双方可达的主机，由 HTTPS 反向代理转发到 8787。客户端填写代理的 HTTPS 地址。API 挂在地址下的 `/v1/rooms`，`GET /health` 可检查服务。也可在仓库根目录运行以下命令使用容器。
-
-```sh
-docker build -f server/Dockerfile -t sanguo-rooms .
-docker run -d --name sanguo-rooms -p 8787:8787 -v sanguo-rooms:/app/var sanguo-rooms
-```
-
-环境变量 `HOST`、`PORT` 和 `ROOM_DB` 可覆盖监听地址、端口和数据库路径。默认数据库为 `var/rooms.sqlite`，重新部署时请保留该目录。备份请使用 SQLite 在线备份，或在关闭服务后复制整个目录。
-
-## 回合和存档
-
-玩家按入座顺序行动，全体结束行动后电脑势力推进一次月份。来使由收件人答复，战斗按攻守交换操作权，另一位参战者可以观看。战场“自动”只代打自己当前一方的行动。任一方暂离时游戏保留当前决定，重新进入联机模式可选“返回房间”。开局前退出会释放势力，房主退出会把房主交给下一位。开局后席位保留，未设置超时托管。
-
-服务器验证每条行动和房间版本，提交成功即保存。通讯中断后客户端会从服务器刷新。单机自动存档与联机存档独立。席位凭证保存在加入房间的设备，房间码供入座，不用于接管已占用的席位。
-
-```sh
 node tests/rooms.cjs
 ```
+
+使用 Node.js 24。环境变量 `HOST`、`PORT`、`ROOM_DB` 可覆盖监听地址、端口和 SQLite 文件路径。

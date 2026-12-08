@@ -62,7 +62,7 @@ enum StrategyBridge {
 
 struct GameStore {
     let folder: URL
-    let keys = ["auto", "manual", "lang", "muted", "server", "rooms"]
+    let keys = ["auto", "manual", "lang", "muted", "server", "rooms", "nickname"]
 
     func read() -> [String: String] {
         var values = [String: String]()

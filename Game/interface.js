@@ -250,14 +250,14 @@ function renderDistrict() {
     '<div class="commands ' +
     (owned ? 'eight' : '') +
     '">' +
-    commands.map(([a, i, l]) => btn(a, icon(i) + tr(l), '')).join('') +
+    commands.map(([a, i, l]) => btn(a, icon(i) + tr(l), '', net.room?.game && net.room.me!==net.room.actor && !['details','roster','near'].includes(a))).join('') +
     '</div>' +
     btn(
       owned ? 'end' : 'home',
       tr(owned ? 'end' : 'returnHome') +
         ' ' +
         icon(owned ? 'chevron-double-right' : 'arrow-return-left'),
-      'primary',
+      'primary', owned && net.room?.game && net.room.me!==net.room.actor,
     ) +
     '</div>';
 }

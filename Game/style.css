@@ -1269,3 +1269,13 @@ body.roomGame main{padding-top:0}
 .openingRider i{display:block;width:100%;height:100%;background:var(--opening-rider) left center / 400% 100% no-repeat;animation:gallop .427s steps(4,end) 5}
 @keyframes openingRide{0%{transform:translateX(8vw);opacity:0}18%{opacity:1}80%{opacity:1}100%{transform:translateX(76vw);opacity:0}}
 @media(prefers-reduced-motion:reduce){.openingRider{display:none}}
+
+.roomRoster{list-style:none;margin:.2rem 0;padding:0}
+.roomRoster li,.historyRoom,#netBar nav{display:flex;gap:.5rem;align-items:center}
+.roomRoster li{padding:.4rem 0;border-bottom:1px solid var(--edge);flex-wrap:wrap}
+.roomRoster li span{overflow-wrap:anywhere}.roomRoster li b{font-size:.82rem;color:var(--gold)}
+.historyRoom button:first-child{flex:1}.historyRoom button:last-child,#netBar nav{flex-shrink:0}
+#netBar>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+#netReminder{position:fixed;z-index:21;top:calc(env(safe-area-inset-top) + var(--room-strip));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.6rem;max-width:80%;background:#21392f;border:1px solid var(--gold);padding:.3rem .6rem;overflow-wrap:anywhere}
+#netReminder .minor{flex:none}
