@@ -446,6 +446,7 @@ async function pollRoom() {
     );
     if (epoch !== net.epoch || locked || net.busy) return;
     if (r?.signals) {
+      if (r.rev !== net.room.rev || net.room.actor !== net.room.me) return;
       net.failed = false;
       renderNetBar();
       showReminders(r);

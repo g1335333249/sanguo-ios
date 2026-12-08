@@ -35,6 +35,8 @@
 
 在 Actions 中运行 **Build Android and iOS**。APK、IPA、模拟器应用、房间服务压缩包和 Actions 下载项共用 `Release.xcconfig` 中的版本号。安卓下载项包含可直接安装的通用测试 APK，支持 Android 8.0 及以上和较新的系统 WebView。iOS 真机 IPA 需要自行签名。
 
+Docker 一键部署、HTTPS 域名和旧房间迁移步骤见[服务端部署说明](server/README.md)。
+
 Android 与 iOS 使用同一个房间服务。两台手机填写同一服务地址和房间码即可入座，各设备分别保存自己的席位和单机进度。Android 局域网可填电脑的私网 IP 和端口，公网地址使用 HTTPS。
 
 Android 工程位于 `android/`，Gradle 直接将仓库的 `Game/` 打入 APK。CI 使用仓库 Actions secret `HEGEMONY_ANDROID_TEST_KEYSTORE_B64` 中的专用测试证书签名。以后覆盖安装需沿用同一证书；发布新版本时同步增加 `Release.xcconfig` 中的版本和构建号。
