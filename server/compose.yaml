@@ -6,7 +6,7 @@ services:
       dockerfile: server/Dockerfile
     restart: unless-stopped
     ports:
-      - "${BIND_ADDR:-0.0.0.0}:${PORT:-8787}:8787"
+      - "${BIND_ADDR:-127.0.0.1}:${PORT:-8787}:8787"
     volumes:
       - room-data:/app/var
     healthcheck:
@@ -14,22 +14,6 @@ services:
       interval: 5s
       timeout: 4s
       retries: 12
-  https:
-    image: caddy:2-alpine
-    profiles: ["https"]
-    restart: unless-stopped
-    depends_on:
-      rooms:
-        condition: service_healthy
-    ports: ["80:80", "443:443"]
-    environment:
-      ROOM_DOMAIN: "${ROOM_DOMAIN:-localhost}"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
 volumes:
   room-data:
     name: sanguo-rooms
-  caddy-data:
-  caddy-config:

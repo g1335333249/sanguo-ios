@@ -32,7 +32,11 @@ jobs:
       - name: Deploy with Docker and verify persistent room data
         run: |
           set -euo pipefail
-          docker compose -f server/compose.yaml --profile https config --quiet
+          docker compose -f server/compose.yaml config --format json | jq -e '
+            (.services | keys) == ["rooms"] and
+            (.services.rooms.ports | length) == 1 and
+            .services.rooms.ports[0].host_ip == "127.0.0.1" and
+            .services.rooms.ports[0].target == 8787'
           sh server/deploy.sh
           curl -fsS http://127.0.0.1:8787/health | jq -e '.ok'
           token=$(openssl rand -hex 32)
