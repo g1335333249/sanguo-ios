@@ -4,3 +4,7 @@ DerivedData/
 build/
 
 var/
+
+.gradle/
+.kotlin/
+local.properties

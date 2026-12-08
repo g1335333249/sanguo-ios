@@ -1,4 +1,4 @@
-name: Build iOS
+name: Build Android and iOS
 
 on:
   workflow_dispatch:
@@ -7,7 +7,72 @@ permissions:
   contents: read
 
 jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.info.outputs.version }}
+      code: ${{ steps.info.outputs.code }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: info
+        run: |
+          version=$(awk '$1=="MARKETING_VERSION"{print $3}' Release.xcconfig)
+          code=$(awk '$1=="CURRENT_PROJECT_VERSION"{print $3}' Release.xcconfig)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$code" =~ ^[1-9][0-9]*$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      VERSION_CODE: ${{ needs.release.outputs.code }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Assemble Android APK
+        working-directory: android
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Sign and verify installable APK
+        env:
+          TEST_KEYSTORE: ${{ secrets.HEGEMONY_ANDROID_TEST_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/test-key.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$TEST_KEYSTORE" | base64 --decode > "$key"
+          unset TEST_KEYSTORE
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p "$RUNNER_TEMP/products"
+          apk="$RUNNER_TEMP/products/Hegemony-$VERSION-Android-test.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias hegemony-test \
+            --ks-pass pass:android --out "$apk" android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/zipalign" -c 4 "$apk"
+          manifest=$("$tools/aapt" dump badging "$apk" | sed -n '1p')
+          [[ "$manifest" == *"name='dev.sanguo.hegemony'"* && "$manifest" == *"versionName='$VERSION'"* && "$manifest" == *"versionCode='$VERSION_CODE'"* ]]
+          python3 tests/android_assets.py "$apk"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Hegemony-${{ env.VERSION }}-Android-${{ github.run_number }}
+          path: ${{ runner.temp }}/products/*.apk
+          if-no-files-found: error
+          compression-level: 0
+
   build:
+    needs: release
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      VERSION_CODE: ${{ needs.release.outputs.code }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -49,9 +114,11 @@ jobs:
               ONLY_ACTIVE_ARCH=NO build
             app="$RUNNER_TEMP/derived/Build/Products/Release-$sdk/Hegemony.app"
             test -x "$app/Hegemony"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = "$VERSION"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" = "$VERSION_CODE"
             test "$(/usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsLocalNetworking" "$app/Info.plist")" = true
             /usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" "$app/Info.plist"
-            for asset in index.html network.js orders.js council.js battle.js reserves.js battlefields.js diplomacy.js presentation.js field-view.js Art/courier-gallop.png Art/campaign-atlas.jpg Art/envoy.png Art/field-units.png Audio/campaign.m4a Audio/audience.m4a Audio/battle.m4a Audio/confirm.wav Audio/cursor.wav Audio/cancel.wav; do
+            for asset in index.html android.js network.js orders.js council.js battle.js reserves.js battlefields.js diplomacy.js presentation.js field-view.js Art/courier-gallop.png Art/campaign-atlas.jpg Art/envoy.png Art/field-units.png Audio/campaign.m4a Audio/audience.m4a Audio/battle.m4a Audio/confirm.wav Audio/cursor.wav Audio/cancel.wav; do
               test -s "$app/Game/$asset"
             done
             node tests/media.cjs "$app/Game"
@@ -62,21 +129,21 @@ jobs:
             done
             if [[ "$sdk" == iphonesimulator ]]; then
               codesign --force --sign - "$app"
-              ditto -c -k --keepParent "$app" "$products/Hegemony-simulator.zip"
+              ditto -c -k --keepParent "$app" "$products/Hegemony-$VERSION-simulator.zip"
             else
               ditto "$app" "$RUNNER_TEMP/Payload/Hegemony.app"
-              ditto -c -k --keepParent "$RUNNER_TEMP/Payload" "$products/Hegemony-unsigned.ipa"
+              ditto -c -k --keepParent "$RUNNER_TEMP/Payload" "$products/Hegemony-$VERSION-unsigned.ipa"
             fi
           done
 
       - name: Package room server
         run: |
-          zip -q "$RUNNER_TEMP/products/Hegemony-room-server.zip" server/* tests/rooms.cjs Game/{data,reserves,rules,orders,battlefields,diplomacy,battle,game}.js
+          zip -q "$RUNNER_TEMP/products/Hegemony-$VERSION-room-server.zip" server/* tests/rooms.cjs Game/{data,reserves,rules,orders,battlefields,diplomacy,battle,game}.js
 
       - name: Upload simulator app, unsigned IPA and room server
         uses: actions/upload-artifact@v6
         with:
-          name: Hegemony-iOS-${{ github.run_number }}
+          name: Hegemony-${{ env.VERSION }}-iOS-and-server-${{ github.run_number }}
           path: ${{ runner.temp }}/products/*
           if-no-files-found: error
           compression-level: 0

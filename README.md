@@ -1,4 +1,4 @@
-# 霸王三国志 iOS · 0.5.0
+# 霸王三国志 iOS / Android · 0.6.0
 
 横屏试玩版。开场可选单机或联机。多人房间支持配置服务器地址、选择势力、轮流内政、真人外交和双方指挥战斗。部署与房间操作见 [好友房间服务](server/README.md)。
 
@@ -33,4 +33,8 @@
 
 保留 0.1 版自动存档和手动存档的位置。读取旧档时按剧本补入隐藏武将和军师，不重置钱粮、武将位置和月份。战中每步和月末防守队列均自动保存。回退到 0.1 版可能无法识别新进度。
 
-在 Actions 中手动运行 Build iOS。流程运行 `node tests/campaign.cjs`，编译并打包模拟器应用及未签名真机 IPA。流程不会启动模拟器。真机 IPA 需要自行签名，覆盖安装需沿用原包标识和签名身份。
+在 Actions 中运行 **Build Android and iOS**。APK、IPA、模拟器应用、房间服务压缩包和 Actions 下载项共用 `Release.xcconfig` 中的版本号。安卓下载项包含可直接安装的通用测试 APK，支持 Android 8.0 及以上和较新的系统 WebView。iOS 真机 IPA 需要自行签名。
+
+Android 与 iOS 使用同一个房间服务。两台手机填写同一服务地址和房间码即可入座，各设备分别保存自己的席位和单机进度。Android 局域网可填电脑的私网 IP 和端口，公网地址使用 HTTPS。
+
+Android 工程位于 `android/`，Gradle 直接将仓库的 `Game/` 打入 APK。CI 使用仓库 Actions secret `HEGEMONY_ANDROID_TEST_KEYSTORE_B64` 中的专用测试证书签名。以后覆盖安装需沿用同一证书；发布新版本时同步增加 `Release.xcconfig` 中的版本和构建号。

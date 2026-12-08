@@ -5,6 +5,12 @@
 	};
 	objectVersion = 56;
 	objects = {
+		F10000000000000000000001 = {
+			isa = PBXFileReference;
+			path = "Release.xcconfig";
+			lastKnownFileType = "text.xcconfig";
+			sourceTree = "<group>";
+		};
 		000000000000000000000001 = {
 			isa = "PBXFileReference";
 			path = "Bridge.swift";
@@ -88,7 +94,7 @@
 		};
 		00000000000000000000000E = {
 			isa = "PBXGroup";
-			children = ("000000000000000000000006", "00000000000000000000000A", "00000000000000000000000B", "000000000000000000000009", "00000000000000000000000D");
+			children = ("F10000000000000000000001", "000000000000000000000006", "00000000000000000000000A", "00000000000000000000000B", "000000000000000000000009", "00000000000000000000000D");
 			sourceTree = "<group>";
 		};
 		00000000000000000000000F = {
@@ -125,6 +131,7 @@
 		};
 		000000000000000000000012 = {
 			isa = "XCBuildConfiguration";
+			baseConfigurationReference = "F10000000000000000000001";
 			name = "Debug";
 			buildSettings = {
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -132,8 +139,6 @@
 				TARGETED_DEVICE_FAMILY = "1";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = "NO";
-				CURRENT_PROJECT_VERSION = "5";
-				MARKETING_VERSION = "0.5.0";
 				GENERATE_INFOPLIST_FILE = "YES";
 				INFOPLIST_FILE = "Native/RoomInfo.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "霸王三国志";
@@ -148,6 +153,7 @@
 		};
 		000000000000000000000013 = {
 			isa = "XCBuildConfiguration";
+			baseConfigurationReference = "F10000000000000000000001";
 			name = "Release";
 			buildSettings = {
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -155,8 +161,6 @@
 				TARGETED_DEVICE_FAMILY = "1";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = "NO";
-				CURRENT_PROJECT_VERSION = "5";
-				MARKETING_VERSION = "0.5.0";
 				GENERATE_INFOPLIST_FILE = "YES";
 				INFOPLIST_FILE = "Native/RoomInfo.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "霸王三国志";

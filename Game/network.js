@@ -195,7 +195,7 @@ async function request(url, route, token, body) {
   if (token) headers.Authorization = 'Bearer ' + token;
   if (body) headers['Content-Type'] = 'application/json';
   let status, payload;
-  const native = window.webkit?.messageHandlers?.roomRequest;
+  const native = window.webkit?.messageHandlers?.roomRequest || androidRoom;
   if (native) {
     const res = await native.postMessage({
       url: href,

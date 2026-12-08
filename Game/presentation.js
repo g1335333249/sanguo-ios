@@ -3,7 +3,8 @@ const sound = (() => {
   const players = new Map(),
     effects = new Map();
   let active = '',
-    started = !!window.webkit?.messageHandlers?.strategy,
+    started = !!(window.webkit?.messageHandlers?.strategy || window.HegemonyRoom),
+    background = false,
     muted = false;
   try {
     muted = (window.initialStore?.muted ?? localStorage.getItem('bw1.muted')) === '1';
@@ -20,14 +21,14 @@ const sound = (() => {
     return bank.get(name);
   }
   function play() {
-    if (started && !muted && !document.hidden && active) {
+    if (started && !muted && !background && !document.hidden && active) {
       const a = audio(active, true);
       if (a.paused) a.play().catch(() => {});
     }
   }
   let rider = null;
   function syncHooves() {
-    if (!rider?.isConnected || !started || muted || document.hidden) return;
+    if (!rider?.isConnected || !started || muted || background || document.hidden) return;
     const run = rider.getAnimations().find((animation) => animation.animationName === 'dispatchRide');
     if (!run || !['pending', 'running'].includes(run.playState)) return;
     const a = audio('hooves', false);
@@ -75,14 +76,17 @@ const sound = (() => {
   }
   document.addEventListener('pointerup', touch, true);
   document.addEventListener('keydown', touch, true);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
+  function syncVisibility() {
+    if (background || document.hidden) {
       for (const a of [...players.values(), ...effects.values()]) a.pause();
     } else {
       play();
       syncHooves();
     }
-  });
+  }
+  document.addEventListener('visibilitychange', syncVisibility);
+  window.addEventListener('gamepaused', () => { background = true; syncVisibility(); });
+  window.addEventListener('gameresumed', () => { background = false; syncVisibility(); });
   document.addEventListener(
     'click',
     (e) => {
