@@ -57,6 +57,8 @@ function councilHome(d, r) {
         'order:' + k,
         '<b>' + tr(k) + '</b><small>' + note(k) + '</small>' + icon('chevron-right'),
         'mandate',
+        false,
+        d === 'market' && !r.state.shop ? tr('noMerchant') : '',
       ),
     )
     .join('');
@@ -252,6 +254,9 @@ function orderForm(m, r) {
     place(r.no) + '　' + tr(k),
     '<div class="split">' + left + panel + '</div>',
     '<small id="orderHint"></small>' +
+      (k === 'train'
+        ? btn('allTrainers', tr('allTrainers'), 'minor', !!spec.reason || m.ids.length === spec.actors.length)
+        : '') +
       backTo(k) +
       btn('execute', tr(['levy', 'organize'].includes(k) ? 'allocate' : 'perform'), 'primary'),
   );
@@ -261,6 +266,8 @@ function previewOrder() {
     r = active();
   if (m?.type === 'allocation') {
     const rest = m.total - r.officers.reduce((a, u) => a + m['n' + u.id], 0);
+    for (const input of el('cover').querySelectorAll('.alloc input[data-key]'))
+      input.max = Math.min(100, m[input.dataset.key] + rest);
     el('remainder').textContent = tr('remainder') + ' ' + rest + ' / ' + m.total;
     document.querySelector('[data-action=assign]').disabled = !!rest;
   }
@@ -277,7 +284,10 @@ function previewOrder() {
       break;
     case 'train':
       if (!m.ids.length) reason = 'only';
-      values.training = m.ids.reduce((sum, id) => sum + drill(r, actorByID(r, id)), 0);
+      values.training = Math.min(
+        100 - Math.min(...r.officers.map((u) => u.training)),
+        m.ids.reduce((sum, id) => sum + drill(r, actorByID(r, id)), 0),
+      );
       break;
     case 'sell':
       values = { food: -n, gold: floor(n / st.price) * 100 };
@@ -301,7 +311,9 @@ function previewOrder() {
   el('estimate').textContent =
     (['sell', 'buy'].includes(k) ? tr('rate', { n: st.price }) + '　' : '') +
     Object.entries(values)
-      .map(([key, v]) => tr(key) + ' ' + delta(v))
+      .map(([key, v]) =>
+        v < 0 ? tr('resourceCost', { key: tr(key), n: -v }) : tr(key) + ' ' + delta(v),
+      )
       .join('　');
   const f = factionOf(game, r.no);
   const seer = f.order.flatMap((i) => area(game, i).officers).find((u) => u.id === f.adviser);
@@ -524,12 +536,23 @@ function councilAction(key, str, v, m, r) {
       openModal('roster', { id: v });
       break;
     case 'order':
+      if (branch(str) === 'market' && !r.state.shop) {
+        toast(tr('noMerchant'));
+        break;
+      }
       if (str === 'officers') openModal('roster', { id: r.officers[0].id });
       else if (branch(str) === 'intelligence') openModal('infoSheet', { k: str });
       else if (['war', 'relocate'].includes(str)) openModal('routes', { k: str });
       else if (str.endsWith('Cmd')) openWork(undefined, str.slice(0, -3));
       else
         openModal('order', { k: str, subject: m?.type === 'result' ? game.log[0].subject : undefined });
+      break;
+    case 'allTrainers':
+      if (m?.type === 'order' && m.k === 'train') {
+        m.ids = orderSpec(game, r, m.k, m).actors.map((u) => u.id);
+        m.id = m.ids[0];
+        renderDialog();
+      }
       break;
     case 'unit':
       if (m.type !== 'order' || m.k !== 'train') return false;

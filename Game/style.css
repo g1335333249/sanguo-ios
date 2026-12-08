@@ -68,11 +68,12 @@ button {
   background: none;
   touch-action: manipulation;
 }
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   opacity: 0.46;
   cursor: default;
 }
-button:active:not(:disabled) {
+button:active:not(:disabled):not([aria-disabled="true"]) {
   filter: brightness(1.28);
 }
 button:focus-visible {
@@ -573,7 +574,7 @@ p {
 }
 .amount {
   display: grid;
-  grid-template-columns: 2.45rem 1fr 2.45rem;
+  grid-template-columns: 2.45rem minmax(0, 1fr) 2.45rem auto;
   align-items: center;
   gap: 0.45rem;
   margin-top: 0.2rem;

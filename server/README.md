@@ -1,6 +1,6 @@
 # 部署好友房间服务
 
-下载并解压对应客户端版本的 `Hegemony-0.7.0-room-server.zip`，或者检出仓库。以下命令均从包含 `Game/` 和 `server/` 的目录执行，需要已启动的 Docker 和支持 `up --wait` 的 Compose v2。
+下载并解压对应客户端版本的 `Hegemony-0.7.1-room-server.zip`，或者检出仓库。以下命令均从包含 `Game/` 和 `server/` 的目录执行，需要已启动的 Docker 和支持 `up --wait` 的 Compose v2。
 
 ## 部署 HTTP 服务
 

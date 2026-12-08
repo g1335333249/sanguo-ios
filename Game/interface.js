@@ -69,13 +69,13 @@ for (const key of Object.keys(sheets))
   document.documentElement.style.setProperty('--p' + key, 'url("' + art('a' + key + '.jpg') + '")');
 const icon = (name) => '<i aria-hidden="true">&#x' + icons[name] + ';</i>';
 const disabled = (on) => (on ? 'disabled' : '');
-const btn = (action, label, type = 'minor', off = false) =>
+const btn = (action, label, type = 'minor', off = false, hint = '') =>
   '<button data-action="' +
   action +
   '" class="' +
   type +
   '" ' +
-  disabled(off) +
+  (hint ? 'aria-disabled="true" title="' + hint + '"' : disabled(off)) +
   '>' +
   label +
   '</button>';
@@ -366,6 +366,7 @@ function amount(key, value, min, max, label) {
     value +
     '">' +
     btn('plus:' + key, icon('plus'), 'square') +
+    btn('max:' + key, tr('maxAmount')) +
     '</div></div>'
   );
 }
@@ -423,9 +424,7 @@ function previewGain() {
   el('gain').textContent = gain
     ? tr('gain', { key: tr(m.key), v: r.state[m.key], after: r.state[m.key] + gain }) +
       ' · ' +
-      tr(m.key === 'support' ? 'food' : 'gold') +
-      ' −' +
-      spent
+      tr('resourceCost', { key: tr(m.key === 'support' ? 'food' : 'gold'), n: spent })
     : tr(m.ids.length ? 'zero' : 'only');
 }
 function neighborList(n, mode, ids = geo(n).slots.filter(Boolean)) {
@@ -794,7 +793,7 @@ function syncAmount(key, n, source) {
   const value = Math.max(+inputs[0].min, Math.min(+inputs[0].max, Math.trunc(n) || 0));
   modal[key] = value;
   inputs.forEach((x) => {
-    if (x !== source) x.value = value;
+    if (x !== source || x.validity.badInput || n < 0 || n > +x.max) x.value = value;
   });
   previewGain();
   previewOrder();
@@ -928,6 +927,9 @@ async function handle(action) {
     case 'cmd':
       m.key = str;
       break;
+    case 'max':
+      syncAmount(str, Number(el('cover').querySelector('input[data-key="' + str + '"]').max));
+      return;
     case 'minus':
     case 'plus':
       syncAmount(str, m[str] + (key === 'plus' ? 1 : -1));
@@ -1006,6 +1008,9 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-action]');
   if (b && !b.disabled) dispatch(b.dataset.action);
   if (e.target === el('cover')) dispatch('close');
+});
+document.addEventListener('beforeinput', (e) => {
+  if (e.target.type === 'number' && e.target.dataset.key && /[-−]/.test(e.data || '')) e.preventDefault();
 });
 document.addEventListener('input', (e) => {
   const i = e.target;
